@@ -1,0 +1,13 @@
+services:
+  bonsai-kazari:
+    build: .
+    image: bonsai-kazari:1.0.0
+    container_name: bonsai-kazari
+    restart: unless-stopped
+    ports:
+      - "18080:8080"
+    volumes:
+      # Cartella con le schede .md
+      - /volume1/Documents/syn-markdown/2027/Shohin Kazari:/data/piante
+      # Foto delle piante (una per scheda, caricate dall'interfaccia)
+      - ./foto:/data/foto

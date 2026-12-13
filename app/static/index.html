@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bonsai Kazari</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%2312110f' stroke='%23c8a464' stroke-width='2'/%3E%3Cpath d='M16 47h32' stroke='%23c8a464' stroke-width='2' stroke-linecap='round'/%3E%3Cpath d='M32 47V31M32 34l-8-7M32 32l8-7M32 31l-4-10M32 31l4-10M32 30V19' stroke='%23c8a464' stroke-width='1.8' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css?v=42">
+</head>
+<body>
+<aside class="sidebar">
+  <div class="brand">
+    <svg viewBox="0 0 120 120" class="logo" aria-hidden="true">
+      <defs>
+        <radialGradient id="crestBg" cx="50%" cy="38%" r="62%">
+          <stop offset="0%" stop-color="#211f1b"/>
+          <stop offset="100%" stop-color="#11100e"/>
+        </radialGradient>
+        <linearGradient id="goldRim" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#e5ca93"/>
+          <stop offset="50%" stop-color="#c39b56"/>
+          <stop offset="100%" stop-color="#8c6c37"/>
+        </linearGradient>
+      </defs>
+      <!-- Cerchio d'oro esterno e filettatura interna -->
+      <circle cx="60" cy="60" r="56" fill="url(#crestBg)" stroke="url(#goldRim)" stroke-width="2"/>
+      <circle cx="60" cy="60" r="51" fill="none" stroke="url(#goldRim)" stroke-width="0.6" stroke-opacity="0.45"/>
+
+      <!-- Vaso basso rettangolare / suiban e linea d'appoggio -->
+      <path d="M35 89h50" stroke="url(#goldRim)" stroke-width="1.2" stroke-linecap="round" stroke-opacity="0.65"/>
+      <path d="M40 85h40l-2.5 3.5h-35z" fill="none" stroke="url(#goldRim)" stroke-width="1.3" stroke-linejoin="round"/>
+
+      <!-- Nebari radiale e tronco dritto (Hokidachi) -->
+      <g fill="none" stroke="url(#goldRim)" stroke-linecap="round" stroke-linejoin="round">
+        <!-- Radici superficiali -->
+        <path d="M56 84c-3-1-6-1-9 0.5M64 84c3-1 6-1 9 0.5M58 84.2c-1.5-0.8-3-0.8-4.5 0.3M62 84.2c1.5-0.8 3-0.8 4.5 0.3" stroke-width="1.2"/>
+        <!-- Tronco principale -->
+        <path d="M57.6 84.5c0.6-7 0.9-14 0.9-21.5M62.4 84.5c-0.6-7-0.9-14-0.9-21.5" stroke-width="1.7"/>
+        <path d="M60 84V62" stroke-width="1.1" stroke-opacity="0.5"/>
+
+        <!-- Branche primarie a ventaglio (Hokidachi) -->
+        <path d="M58.5 63.5c-6-4.5-13-7.5-21-9" stroke-width="1.75"/>
+        <path d="M61.5 63.5c6-4.5 13-7.5 21-9" stroke-width="1.75"/>
+        <path d="M59.2 62.5c-4-7.5-8.5-14-14.5-20" stroke-width="1.6"/>
+        <path d="M60.8 62.5c4-7.5 8.5-14 14.5-20" stroke-width="1.6"/>
+        <path d="M60 62c-1-9-1.5-18-0.5-27.5" stroke-width="1.55"/>
+
+        <!-- Ramificazione secondaria -->
+        <path d="M47 57.5c-5-0.5-10 0.5-15 2.5M45 56.5c-4-4.5-8-8-13-10.5" stroke-width="1.2"/>
+        <path d="M73 57.5c5-0.5 10 0.5 15 2.5M75 56.5c4-4.5 8-8 13-10.5" stroke-width="1.2"/>
+        <path d="M51 50c-5.5-2.5-11-3.5-16.5-3M52.5 48.5c-3-5.5-6.5-10.5-11-14.5" stroke-width="1.15"/>
+        <path d="M69 50c5.5-2.5 11-3.5 16.5-3M67.5 48.5c3-5.5 6.5-10.5 11-14.5" stroke-width="1.15"/>
+        <path d="M59.6 46c-4-5-8.5-9-13.5-12M60.4 46c4-5 8.5-9 13.5-12" stroke-width="1.15"/>
+        <path d="M59.8 39c-2.5-5-5.5-9.5-9.5-13M60.2 39c2.5-5 5.5-9.5 9.5-13" stroke-width="1.1"/>
+
+        <!-- Ramificazione terziaria fine (chioma a cupola fitta) -->
+        <path d="M37.5 54.5l-6.5-2.5M38 55.5l-5.5 2M35 47.5l-6-3.5M36.5 48.5l-6-0.5" stroke-width="0.85"/>
+        <path d="M82.5 54.5l6.5-2.5M82 55.5l5.5 2M85 47.5l6-3.5M83.5 48.5l6-0.5" stroke-width="0.85"/>
+        <path d="M44.7 42.5l-6.5-4.5M45.5 43.5l-7-1M43 35.5l-5.5-5.5M44.5 36.5l-6.5-2.5" stroke-width="0.85"/>
+        <path d="M75.3 42.5l6.5-4.5M74.5 43.5l7-1M77 35.5l5.5-5.5M75.5 36.5l6.5-2.5" stroke-width="0.85"/>
+        <path d="M50.3 26l-4.5-6M51.5 27l-6-3M59.5 34.5l-3.5-8M60.5 34.5l3.5-8M59.8 29V20.5" stroke-width="0.85"/>
+        <path d="M69.7 26l4.5-6M68.5 27l6-3M55 23l-2-4.5M65 23l2-4.5M58 21.5l-1-3.5M62 21.5l1-3.5" stroke-width="0.85"/>
+      </g>
+    </svg>
+    <h1>Bonsai Kazari</h1>
+    <p>Collezione &amp; Protocolli</p>
+  </div>
+  <nav>
+    <a href="#/" class="active" id="nav-collezione">
+      <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+      <span>Kazari</span>
+    </a>
+    <a href="#/calendario" id="nav-calendario">
+      <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+      <span>Calendario</span>
+    </a>
+    <a href="#/strumenti" id="nav-interventi">
+      <svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+      <span>Strumenti</span>
+    </a>
+  </nav>
+  <div class="ver">Archivio Privato<br><span>Bonsai Kazari · v2.14.0</span></div>
+</aside>
+
+<main>
+  <header class="topbar">
+    <label class="search">
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m20 20-4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <input id="q" type="search" placeholder="Cerca per essenza, stile o nome file…" autocomplete="off">
+    </label>
+  </header>
+
+  <section id="view"></section>
+</main>
+
+<dialog id="int-edit-dlg" aria-labelledby="int-edit-dlg-title">
+  <div class="modal">
+  <form method="dialog" class="modal-card" id="int-edit-dlg-form">
+    <div class="modal-head">
+      <h3 id="int-edit-dlg-title">Modifica Intervento</h3>
+      <button type="button" class="icon-edit-btn" id="int-edit-dlg-close" aria-label="Chiudi">✕</button>
+    </div>
+    <p class="sub" id="int-edit-dlg-plant" style="margin:0 0 10px"></p>
+    <input type="hidden" id="int-edit-pid">
+    <input type="hidden" id="int-edit-uid">
+    <div class="int-row">
+      <label class="fld">Data
+        <input type="date" id="int-edit-date" required>
+      </label>
+      <label class="fld">Tipo di intervento
+        <select id="int-edit-tipo" required></select>
+      </label>
+    </div>
+    <label class="fld" style="margin-top:8px">Note / Descrizione
+      <input type="text" id="int-edit-desc" placeholder="Note sull'intervento…">
+    </label>
+    <div class="actions" style="margin-top:14px;justify-content:flex-end">
+      <button type="button" class="ghost" id="int-edit-cancel">Annulla</button>
+      <button type="submit" class="primary">Salva modifiche</button>
+    </div>
+  </form>
+  </div>
+</dialog>
+
+<dialog id="day-dlg">
+  <div class="modal day-modal">
+    <div class="modal-head">
+      <div>
+        <h2 id="day-title">Dettaglio giorno</h2>
+        <p class="hint" id="day-sub"></p>
+      </div>
+      <button type="button" class="x" id="day-close" aria-label="Chiudi">
+        <svg viewBox="0 0 24 24" width="18" height="18"><path d="M18 6 6 18M6 6l12 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div id="day-body" class="day-body"></div>
+    <div class="actions">
+      <button type="button" class="primary" id="day-ok">Chiudi</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="dlg">
+  <form method="dialog" id="form" class="modal essenza-wizard-modal">
+    <div class="modal-head">
+      <div>
+        <h2>Nuova Essenza</h2>
+        <p class="hint" id="wiz-step-sub">Procedura guidata · Passo 1 di 3: Identità &amp; Tassonomia Botanica</p>
+      </div>
+      <button type="button" class="x" id="dlg-close" aria-label="Chiudi">
+        <svg viewBox="0 0 24 24" width="18" height="18"><path d="M18 6 6 18M6 6l12 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+
+    <div class="seg" style="margin-bottom:12px">
+      <button type="button" class="on" data-mode="wizard">Procedura guidata</button>
+      <button type="button" class="toggle-opt" data-mode="file">Importa .md</button>
+      <button type="button" class="toggle-opt" data-mode="testo">Incolla Markdown</button>
+    </div>
+
+    <div id="mode-wizard">
+      <div class="wiz-stepper">
+        <span class="wiz-step-pill is-active" data-step-pill="1">1. Tassonomia &amp; Stile</span>
+        <span class="wiz-step-pill" data-step-pill="2">2. Classe &amp; Misurazioni</span>
+        <span class="wiz-step-pill" data-step-pill="3">3. Substrato &amp; Kazari</span>
+      </div>
+
+      <div class="wiz-panel" data-wiz-step="1">
+        <label class="fld">Nome / Essenza botanica *
+          <div class="wiz-lookup-row">
+            <input type="text" id="w-titolo" placeholder="es. Chaenomeles speciosa 'Nivalis' o Acer palmatum">
+            <button type="button" class="tool" id="btn-botanica-lookup" title="Cerca automaticamente Famiglia, Genere, Divisione e Nomi volgari">Cerca dati botanici</button>
+          </div>
+          <small class="hint" id="botanica-lookup-status" style="display:block;margin-top:4px"></small>
+        </label>
+
+        <div class="wiz-grid-2">
+          <label class="fld">Specie (completa)
+            <input type="text" id="w-specie" placeholder="es. Chaenomeles speciosa (Sweet) Nakai">
+          </label>
+          <label class="fld">Nome Volgare / Soprannomi
+            <input type="text" id="w-nome-volgare" placeholder="es. Cotogno da fiore / Boke">
+          </label>
+        </div>
+
+        <div class="wiz-grid-2">
+          <label class="fld">Divisione
+            <input type="text" id="w-divisione" placeholder="es. Magnoliophyta / Pinophyta">
+          </label>
+          <label class="fld">Categoria botanica
+            <input type="text" id="w-cat-botanica" placeholder="es. Conifera, Latifoglia, Acidofila">
+          </label>
+        </div>
+
+        <div class="wiz-grid-2">
+          <label class="fld">Famiglia
+            <input type="text" id="w-famiglia" placeholder="es. Rosaceae, Pinaceae, Aceraceae">
+          </label>
+          <label class="fld">Genere
+            <input type="text" id="w-genere" placeholder="es. Chaenomeles, Pinus, Acer">
+          </label>
+        </div>
+
+        <div class="wiz-grid-2">
+          <label class="fld">Stile bonsai
+            <select id="w-stile" class="rel-val-inp">
+              <option value="Moyogi">Moyogi (Eretto Informale)</option>
+              <option value="Chokkan">Chokkan (Eretto Formale)</option>
+              <option value="Shakan">Shakan (Inclinato)</option>
+              <option value="Kengai">Kengai (Cascata)</option>
+              <option value="Han-Kengai">Han-Kengai (Semicascata)</option>
+              <option value="Fukinagashi">Fukinagashi (Battuto dal Vento)</option>
+              <option value="Bunjingi">Bunjingi (Letterato)</option>
+              <option value="Hokidachi">Hokidachi (A Scopa)</option>
+              <option value="Sokan">Sokan (Doppio Tronco)</option>
+              <option value="Kabudachi">Kabudachi (Ceppaia)</option>
+              <option value="Yose-ue">Yose-ue (Boschetto)</option>
+              <option value="Ishisuki">Ishisuki (Su Roccia)</option>
+              <option value="Sekijoju">Sekijoju (Radici su Roccia)</option>
+            </select>
+          </label>
+          <label class="fld">Provenienza / Origine
+            <input type="text" id="w-provenienza" placeholder="es. Crespi Bonsai / Propagazione Agamica">
+          </label>
+        </div>
+      </div>
+
+      <div class="wiz-panel" data-wiz-step="2" hidden>
+        <p class="hint" style="margin:0 0 8px">Puoi compilare tutte le rilevazioni ora oppure lasciarle vuote e inserirle in seguito dalla scheda.</p>
+        <div class="wiz-grid-2">
+          <label class="fld">Classe dimensionale
+            <select id="w-classe" class="rel-val-inp">
+              <option value="Shohin">Shohin (15 – 20 cm)</option>
+              <option value="Keshitsubo">Keshitsubo (≤ 7 cm)</option>
+              <option value="Mame">Mame (7 – 15 cm)</option>
+              <option value="Komono">Komono (20 – 25 cm)</option>
+              <option value="Katade-mochi">Katade-mochi (25 – 35 cm)</option>
+              <option value="Chuhin">Chuhin (35 – 45 cm)</option>
+              <option value="Omono">Omono (45 – 80 cm)</option>
+            </select>
+          </label>
+          <label class="fld">Data Rilevazione
+            <input type="date" id="w-data-ril">
+          </label>
+        </div>
+        <label class="fld">Età Certa (opzionale — se lasciata in bianco viene calcolata l'Età Stimata)
+          <input type="text" id="w-eta-certa" placeholder="es. 8 anni oppure semina/raccolta 2018">
+        </label>
+        <div class="wiz-grid-2">
+          <label class="fld">Altezza Totale
+            <input type="text" id="w-altezza" placeholder="es. 19,00 cm">
+          </label>
+          <label class="fld">Altezza Tronco
+            <input type="text" id="w-altezza-tronco" placeholder="es. 16,00 cm">
+          </label>
+        </div>
+        <label class="fld">Ingombro Orizzontale
+          <input type="text" id="w-ingombro" placeholder="es. 10,00 cm (chioma / primo ramo)">
+        </label>
+        <div class="wiz-grid-2">
+          <label class="fld">Larghezza Tronco (Calibro)
+            <input type="text" id="w-tronco" placeholder="es. 20,76 mm">
+          </label>
+          <label class="fld">Larghezza Nebari (Calibro)
+            <input type="text" id="w-nebari" placeholder="es. Ø 3,5 – 5,5 cm">
+          </label>
+        </div>
+        <label class="fld">Note Anatomiche
+          <textarea id="w-note" rows="2" placeholder="Conicità, corteccia, jin/shari, impostazione strutturale…"></textarea>
+        </label>
+      </div>
+
+      <div class="wiz-panel" data-wiz-step="3" hidden>
+        <label class="fld">Miscela Substrato
+          <input type="text" id="w-miscela" value="Akadama 50% · Pomice 30% · Lapillo 20%" placeholder="es. Akadama 60% · Pomice 40%">
+        </label>
+        <label class="fld">Coltivazione
+          <select id="w-coltivazione" class="rel-val-inp">
+            <option value="In Vaso">In Vaso</option>
+            <option value="In Terra Piena">In Terra Piena</option>
+            <option value="Su Roccia">Su Roccia</option>
+            <option value="Su Lastra di Pietra">Su Lastra di Pietra</option>
+          </select>
+        </label>
+        <label class="fld">Assegna al Kazari
+          <select id="f-kazari" class="rel-val-inp"></select>
+        </label>
+      </div>
+
+      <div class="wiz-nav-bar">
+        <button type="button" class="tool" id="wiz-prev" disabled>← Indietro</button>
+        <span class="sub" id="wiz-step-indicator">Passo 1 / 3</span>
+        <button type="button" class="primary" id="wiz-next">Avanti →</button>
+      </div>
+    </div>
+
+    <div id="mode-file" hidden>
+      <p class="hint">Importa un file <code>.md</code> esistente. <a href="/api/modello">Scarica il modello</a></p>
+      <input type="file" id="f-file" accept=".md,text/markdown,text/plain">
+    </div>
+    <div id="mode-testo" hidden>
+      <textarea id="f-testo" rows="10" placeholder="# Nome scientifico — Stile / Categoria&#10;&#10;## 1. Informazioni…"></textarea>
+    </div>
+
+    <label class="fld">Nome file in Plants/ (opzionale — generato in automatico se vuoto)
+      <input type="text" id="f-nome" placeholder="es. 2027_Shohin_Moyogi_Acer_Palmatum">
+    </label>
+    <label class="fld">Fotografie (opzionale)
+      <input type="file" id="f-foto" accept="image/jpeg,image/png,image/webp" multiple>
+    </label>
+    <label class="chk"><input type="checkbox" id="f-over"> Sovrascrivi se la scheda esiste già</label>
+
+    <p class="err" id="f-err" hidden></p>
+    <div class="actions">
+      <button type="button" class="ghost" id="dlg-cancel">Annulla</button>
+      <button type="submit" class="primary" id="wiz-submit-btn">Genera e salva .md</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="lb">
+  <div class="lb">
+    <button type="button" class="lb-x" id="lb-x" aria-label="Chiudi">
+      <svg viewBox="0 0 24 24" width="18" height="18"><path d="M18 6 6 18M6 6l12 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    </button>
+    <button type="button" class="lb-nav" id="lb-prev" aria-label="Foto precedente">‹</button>
+    <figure>
+      <img id="lb-img" alt="">
+      <figcaption id="lb-cap"></figcaption>
+    </figure>
+    <button type="button" class="lb-nav" id="lb-next" aria-label="Foto successiva">›</button>
+    <div class="lb-bar">
+      <label class="lb-date">Data <input type="date" id="lb-date"></label>
+      <button type="button" class="tool" id="lb-save-date">Salva data</button>
+      <button type="button" class="tool" id="lb-profile">Imposta come profilo</button>
+      <a class="tool" id="lb-orig" target="_blank" rel="noopener">Originale</a>
+      <button type="button" class="tool danger" id="lb-del">Elimina</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="kazari-dlg">
+  <form method="dialog" id="kazari-form" class="modal kazari-modal">
+    <div class="modal-head">
+      <div>
+        <h2 id="kazari-dlg-title">Gestisci Kazari</h2>
+        <p class="hint">Crea una nuova collezione per obiettivo, rinomina quelle esistenti e seleziona le schede che ne fanno parte.</p>
+      </div>
+      <button type="button" class="x" id="kazari-dlg-close" aria-label="Chiudi">
+        <svg viewBox="0 0 24 24" width="18" height="18"><path d="M18 6 6 18M6 6l12 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+
+    <div class="kazari-tabs-bar" id="kazari-dlg-tabs"></div>
+
+    <label class="fld">Nome del Kazari
+      <input type="text" id="kz-nome" placeholder="es. Shohin Kazari, Conifere da Esposizione, Pre-Bonsai…" required>
+    </label>
+
+    <label class="fld">Obiettivo / Descrizione (opzionale)
+      <input type="text" id="kz-obiettivo" placeholder="es. Esemplari Shohin sotto i 20 cm pronti per esposizione">
+    </label>
+
+    <div class="fld">
+      <div class="kz-picker-head">
+        <span>Schede piante incluse in questo Kazari</span>
+        <div class="kz-picker-actions">
+          <button type="button" class="tool" id="kz-select-all">Seleziona tutte</button>
+          <button type="button" class="tool" id="kz-select-none">Deseleziona tutte</button>
+        </div>
+      </div>
+      <div id="kz-plants-checklist" class="kz-checklist"></div>
+      <p class="hint" id="kz-empty-selection-hint" style="margin:6px 0 0;color:var(--acc)" hidden>Nessuna scheda selezionata: creando questo Kazari verrà mostrato vuoto finché non assegni almeno una pianta.</p>
+    </div>
+
+    <p class="err" id="kz-err" hidden></p>
+    <div class="actions" style="justify-content:space-between;flex-wrap:wrap">
+      <button type="button" class="tool danger" id="kz-delete-btn" hidden>Elimina questo Kazari</button>
+      <div style="display:flex;gap:8px;margin-left:auto">
+        <button type="button" class="ghost" id="kazari-dlg-cancel">Annulla</button>
+        <button type="submit" class="primary" id="kz-save-btn">Salva Kazari</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+
+
+<dialog id="vaso-preset-dlg" class="modal">
+  <form id="vaso-preset-form" class="card dlg-card" method="dialog" style="max-width:460px">
+    <div class="dlg-head">
+      <h3 id="vaso-preset-dlg-title">Salva tipo di vaso</h3>
+      <button type="button" class="icon-btn" id="vaso-preset-dlg-close" aria-label="Chiudi">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <p class="hint" id="vaso-preset-dlg-sub" style="margin:0 0 10px">Salva queste specifiche del vaso per poterle richiamare o aggiornare su qualsiasi esemplare.</p>
+
+    <label class="fld">Nome del preset vaso
+      <input type="text" id="vaso-preset-nome-inp" placeholder="es. Certré Treviso Ovale 16×6 cm" required>
+    </label>
+
+    <p class="err" id="vaso-preset-dlg-err" hidden></p>
+
+    <div class="actions" style="justify-content:flex-end;margin-top:8px">
+      <button type="button" class="ghost" id="vaso-preset-dlg-cancel">Annulla</button>
+      <button type="submit" class="primary" id="vaso-preset-dlg-submit">Salva preset</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" role="status" hidden></div>
+
+<script src="/app.js?v=42"></script>
+</body>
+</html>
