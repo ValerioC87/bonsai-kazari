@@ -11,13 +11,17 @@ import os
 import re
 import urllib.parse
 import urllib.request
+import asyncio
+import shutil
+from datetime import datetime
 from pathlib import Path
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse, PlainTextResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
-from .gallery import Gallery
+from .gallery import Gallery, IndiceIlleggibile
+from .storage import backup, safe_write
 from .parser import (
     append_user_intervento_md,
     delete_user_intervento_md,
@@ -33,6 +37,7 @@ from .parser import (
     update_header_md,
     update_section_md,
     extract_plant_matrice_operations,
+    conserva_voci,
     parse_markdown,
     slugify,
 )
@@ -47,7 +52,32 @@ MAX_FOTO = 30_000_000
 MAX_FOTO_PER_RICHIESTA = 40
 
 PIANTE_DIR.mkdir(parents=True, exist_ok=True)
-app = FastAPI(title="Bonsai Kazari", version="2.14.1")
+app = FastAPI(title="Bonsai Kazari", version="2.15.0")
+SCRITTURE = asyncio.Lock()
+
+
+@app.middleware("http")
+async def una_modifica_alla_volta(request, call_next):
+    """Due salvataggi insieme non devono sovrascriversi a vicenda."""
+    if request.method in ("GET", "HEAD", "OPTIONS"):
+        return await call_next(request)
+    async with SCRITTURE:
+        return await call_next(request)
+
+
+@app.exception_handler(IndiceIlleggibile)
+def indice_illeggibile(_, exc):
+    return JSONResponse({"detail": str(exc)}, status_code=503)
+
+
+def _walk_md(base: Path, ricorsivo: bool = True):
+    """File .md sotto base, senza entrare nelle cartelle delle foto, di backup o nascoste."""
+    for root, dirs, files in os.walk(base):
+        dirs[:] = [d for d in dirs if ricorsivo and not d.startswith(".")
+                   and d.lower() not in ("gallery", "_cestino", "old", "0ld")]
+        for name in files:
+            if name.endswith(".md") and not name.startswith("."):
+                yield Path(root) / name
 
 
 # --------------------------------------------------------------------------
@@ -105,8 +135,7 @@ def _files() -> dict[str, Path]:
     seen_files: set[Path] = set()
     for scan_dir in _plants_scan_dirs():
         # Evita di scansionare /data intero se sono già presenti sottocartelle dedicate
-        iterator = scan_dir.glob("*.md") if scan_dir == Path("/data") else scan_dir.rglob("*.md")
-        for p in sorted(iterator):
+        for p in sorted(_walk_md(scan_dir, ricorsivo=scan_dir != Path("/data"))):
             if not p.is_file() or _is_ignored_path(p):
                 continue
             res = p.resolve()
@@ -122,160 +151,140 @@ def _files() -> dict[str, Path]:
 
 
 def _resolve_plants_foto_dir() -> Path:
-    if PLANTS_FOTO_DIR.exists() and PLANTS_FOTO_DIR.is_dir():
-        try:
-            if any(PLANTS_FOTO_DIR.iterdir()):
-                return PLANTS_FOTO_DIR
-        except Exception:
-            return PLANTS_FOTO_DIR
-    return FOTO_DIR
+    return PLANTS_FOTO_DIR if PLANTS_FOTO_DIR.is_dir() else FOTO_DIR
+
+
+# Parole che non identificano una pianta: da sole non bastano ad abbinare una cartella
+_GENERICHE = {"shohin", "mame", "kifu", "komono", "chuhin", "omono", "keshitsubo", "katade", "mochi",
+              "bonsai", "conifera", "latifoglia", "chokkan", "moyogi", "shakan", "kengai", "han",
+              "fukinagashi", "bunjingi", "hokidachi", "sokan", "kabudachi", "yose", "ishisuki"}
+
+
+def _parole(text: str) -> set[str]:
+    return {t for t in re.split(r"[^a-z0-9]+", text.lower()) if len(t) >= 3 and not t.isdigit()}
 
 
 class _PhotoGalleryBridge:
-    """Ricollega automaticamente i pid cambiati (es. dopo rinomina file) alle foto già presenti in FOTO_DIR/plants."""
+    """Collega ogni pianta a una cartella foto e ricorda il collegamento in _collegamenti.json."""
 
-    def __init__(self, inner: Gallery, foto_dir: Path, plants_provider):
-        self._inner = inner
-        self._foto_dir = foto_dir
+    def __init__(self, plants_provider):
         self._plants_provider = plants_provider
-        self._map: dict[str, str] = {}
+        self._inner: Gallery | None = None
+        self._visto = None
 
-    def _active_dir(self) -> Path:
+    def _gallery(self) -> Gallery:
         d = _resolve_plants_foto_dir()
-        if self._inner.root != d:
-            self._inner = Gallery(d)
-        self._foto_dir = d
-        return d
+        if self._inner is None or self._inner.root != d:
+            self._inner, self._visto = Gallery(d), None
+        return self._inner
 
-    def _candidate_keys(self) -> list[str]:
-        self._active_dir()
-        keys: list[str] = []
-        if self._foto_dir.exists() and self._foto_dir.is_dir():
-            for child in self._foto_dir.iterdir():
-                if child.is_dir():
-                    keys.append(child.name)
-                elif child.suffix.lower() == ".json":
-                    keys.append(child.stem)
-            for jf in self._foto_dir.rglob("*.json"):
-                try:
-                    raw = json.loads(jf.read_text(encoding="utf-8", errors="replace"))
-                    if isinstance(raw, dict):
-                        for k in raw.keys():
-                            if isinstance(k, str) and k.strip():
-                                keys.append(k.strip())
-                except Exception:
-                    pass
-        seen: set[str] = set()
-        out: list[str] = []
-        for k in keys:
-            kl = k.lower()
-            if kl not in seen:
-                seen.add(kl)
-                out.append(k)
-        return out
+    def _file(self) -> Path:
+        return self._gallery().root / "_collegamenti.json"
 
-    def _score_match(self, plant_info: dict, cand_key: str) -> int:
-        c_tokens = [t for t in re.split(r"[^a-z0-9]+", cand_key.lower()) if len(t) >= 3]
-        if not c_tokens:
-            return 0
-        hay = " ".join([
-            plant_info.get("pid") or "",
-            plant_info.get("titolo") or "",
-            plant_info.get("sottotitolo") or "",
-            plant_info.get("specie") or "",
-            plant_info.get("stile") or "",
-            re.sub(r"\.md$", "", plant_info.get("file") or "", flags=re.I),
-        ]).lower()
-        hay_tokens = set(re.findall(r"[a-z0-9]{3,}", hay))
-        if not hay_tokens:
-            return 0
-        generic = {"2026", "2027", "shohin", "mame", "kifu", "chuhin", "bonsai", "conifera", "latifoglia"}
-        specific_hits = [t for t in c_tokens if t in hay_tokens and t not in generic]
-        if not specific_hits:
-            return 0
-        return len(specific_hits) * 10 + sum(1 for t in c_tokens if t in hay_tokens)
-
-    def _rebuild_map(self) -> None:
-        plants_map: dict[str, dict] = {}
+    def _links(self) -> dict[str, str] | None:
+        """None se il file esiste ma è illeggibile: in quel caso non va sovrascritto."""
+        f = self._file()
+        if not f.is_file():
+            return {}
         try:
-            for pid, path in self._plants_provider().items():
-                md = path.read_text(encoding="utf-8", errors="replace")
-                parsed = parse_markdown(md)
-                fmeta = parse_filename_metadata(path.name)
-                plants_map[pid] = {
-                    "pid": pid,
-                    "file": path.name,
-                    "titolo": parsed.get("titolo") or "",
-                    "sottotitolo": parsed.get("sottotitolo") or "",
-                    "specie": parsed.get("specie") or fmeta.get("essenza") or "",
-                    "stile": parsed.get("stile") or fmeta.get("stile") or "",
-                }
-        except Exception:
-            pass
+            raw = json.loads(f.read_text(encoding="utf-8"))
+            return raw if isinstance(raw, dict) else None
+        except (OSError, ValueError):
+            return None
 
-        candidates = self._candidate_keys()
-        new_map: dict[str, str] = {}
-        used_cands: set[str] = set()
+    def _folders(self) -> set[str]:
+        return {c.name for c in self._gallery().root.iterdir()
+                if c.is_dir() and not c.name.startswith((".", "_")) and c.name not in ("styles", "style", "plants")}
 
-        for pid in plants_map:
-            for c in candidates:
-                if c == pid:
-                    new_map[pid] = c
-                    used_cands.add(c)
-                    break
+    def link(self, pid: str, folder: str) -> None:
+        links = self._links()
+        if links is not None and links.get(pid) != folder:
+            links[pid] = folder
+            safe_write(self._file(), json.dumps(links, ensure_ascii=False, indent=1))
 
-        scored: list[tuple[int, str, str]] = []
-        for pid, pinfo in plants_map.items():
-            if pid in new_map:
+    def unlink(self, pid: str) -> None:
+        links = self._links()
+        if links and links.pop(pid, None) is not None:
+            safe_write(self._file(), json.dumps(links, ensure_ascii=False, indent=1))
+
+    def _match(self) -> None:
+        """Abbina le cartelle con nome diverso dall'id, solo se non ci sono dubbi."""
+        plants, folders, links = self._plants_provider(), self._folders(), self._links()
+        if links is None:
+            return
+        chiave = (frozenset(plants), frozenset(folders), frozenset(links.items()))
+        if chiave == self._visto:
+            return
+        self._visto = chiave
+        occupate = {links[p] for p in plants if links.get(p) in folders} | (folders & set(plants))
+        senza = [p for p in plants if p not in folders and links.get(p) not in folders]
+        if not senza or not folders - occupate:
+            return
+        parole_piante = {}
+        for pid in senza:
+            path = plants[pid]
+            d = parse_markdown(path.read_text(encoding="utf-8", errors="replace"))
+            parole_piante[pid] = _parole(" ".join(str(x or "") for x in (
+                pid, path.stem, d.get("titolo"), d.get("sottotitolo"), d.get("specie"))))
+        proposte: dict[str, list[str]] = {}
+        for cartella in folders - occupate:
+            richieste = _parole(cartella) - _GENERICHE
+            if not richieste:
                 continue
-            for c in candidates:
-                if c in used_cands:
-                    continue
-                sc = self._score_match(pinfo, c)
-                if sc >= 10:
-                    scored.append((sc, pid, c))
-
-        scored.sort(key=lambda x: x[0], reverse=True)
-        for sc, pid, c in scored:
-            if pid not in new_map and c not in used_cands:
-                new_map[pid] = c
-                used_cands.add(c)
-
-        self._map = new_map
+            candidate = [p for p in senza if richieste <= parole_piante[p]]
+            if len(candidate) == 1:
+                proposte.setdefault(candidate[0], []).append(cartella)
+        for pid, cartelle in proposte.items():
+            if len(cartelle) == 1:
+                self.link(pid, cartelle[0])
 
     def resolve_pid(self, pid: str) -> str:
-        self._active_dir()
-        if pid in self._map:
-            return self._map[pid]
-        self._rebuild_map()
-        return self._map.get(pid, pid)
+        root = self._gallery().root
+        folder = (self._links() or {}).get(pid)
+        if folder and (root / folder).is_dir():
+            return folder
+        if (root / pid).is_dir():
+            return pid
+        self._match()
+        return (self._links() or {}).get(pid, pid)
+
+    def trash(self, pid: str) -> None:
+        """Sposta le foto di una pianta eliminata in _cestino/, senza cancellarle."""
+        folder = self.resolve_pid(pid)
+        root = self._gallery().root
+        altri = [p for p in self._plants_provider() if p != pid and self.resolve_pid(p) == folder]
+        if (root / folder).is_dir() and not altri:
+            dest = root / "_cestino"
+            dest.mkdir(exist_ok=True)
+            shutil.move(str(root / folder), str(dest / f"{folder}_{datetime.now():%Y%m%d-%H%M%S}"))
+        self.unlink(pid)
 
     def profile_id(self, pid: str):
-        return self._inner.profile_id(self.resolve_pid(pid))
+        return self._gallery().profile_id(self.resolve_pid(pid))
 
     def count(self, pid: str) -> int:
-        return self._inner.count(self.resolve_pid(pid))
+        return self._gallery().count(self.resolve_pid(pid))
 
     def list(self, pid: str):
-        return self._inner.list(self.resolve_pid(pid))
+        return self._gallery().list(self.resolve_pid(pid))
 
     def add(self, pid: str, data: bytes, filename: str, ms: int | None):
-        return self._inner.add(self.resolve_pid(pid), data, filename, ms)
+        return self._gallery().add(self.resolve_pid(pid), data, filename, ms)
 
     def path(self, pid: str, fid: str, w: str = "orig"):
-        return self._inner.path(self.resolve_pid(pid), fid, w)
+        return self._gallery().path(self.resolve_pid(pid), fid, w)
 
     def set_profile(self, pid: str, fid: str) -> bool:
-        return self._inner.set_profile(self.resolve_pid(pid), fid)
+        return self._gallery().set_profile(self.resolve_pid(pid), fid)
 
     def set_date(self, pid: str, fid: str, data: str) -> bool:
-        return self._inner.set_date(self.resolve_pid(pid), fid, data)
+        return self._gallery().set_date(self.resolve_pid(pid), fid, data)
 
     def delete(self, pid: str, fid: str) -> bool:
-        return self._inner.delete(self.resolve_pid(pid), fid)
+        return self._gallery().delete(self.resolve_pid(pid), fid)
 
 
-gal = _PhotoGalleryBridge(Gallery(_resolve_plants_foto_dir()), _resolve_plants_foto_dir(), _files)
+gal = _PhotoGalleryBridge(_files)
 
 
 def _load(pid: str, path: Path) -> dict:
@@ -286,19 +295,6 @@ def _load(pid: str, path: Path) -> dict:
         data["categoria"] = fmeta["taglia"]
     if not data.get("stile") and fmeta.get("stile"):
         data["stile"] = fmeta["stile"]
-
-    synced_md = ensure_auto_target_in_markdown(md, data.get("categoria"))
-    if synced_md != md:
-        try:
-            path.write_text(synced_md, encoding="utf-8")
-            md = synced_md
-            data = parse_markdown(md)
-            if not data.get("categoria") and fmeta.get("taglia"):
-                data["categoria"] = fmeta["taglia"]
-            if not data.get("stile") and fmeta.get("stile"):
-                data["stile"] = fmeta["stile"]
-        except OSError:
-            pass
 
     normalize_rilevazioni_section_items(data.get("sezioni") or [], data.get("categoria"))
 
@@ -321,6 +317,8 @@ def elimina_pianta(pid: str):
     files_map = _files()
     path = files_map[pid]
     try:
+        gal.trash(pid)
+        backup(path)
         path.unlink()
     except FileNotFoundError:
         raise HTTPException(404, "File pianta non trovato")
@@ -339,26 +337,6 @@ def elimina_pianta(pid: str):
     except Exception:
         pass
 
-    # Rimuovi eventuale cartella/json galleria associata se esistente
-    try:
-        p_foto_root = _resolve_plants_foto_dir()
-        gal_dir = p_foto_root / pid
-        if gal_dir.exists() and gal_dir.is_dir():
-            for child in gal_dir.iterdir():
-                try:
-                    child.unlink()
-                except Exception:
-                    pass
-            try:
-                gal_dir.rmdir()
-            except Exception:
-                pass
-        gal_json = FOTO_DIR / f"{pid}.json"
-        if gal_json.exists() and gal_json.is_file():
-            gal_json.unlink()
-    except Exception:
-        pass
-
     return {"ok": True, "deleted_id": pid}
 
 
@@ -373,7 +351,7 @@ def _find_aux_md(*patterns: str) -> tuple[str | None, str | None]:
         if res_dir in seen:
             continue
         seen.add(res_dir)
-        for p in sorted(base_dir.rglob("*.md")):
+        for p in sorted(_walk_md(base_dir)):
             if not p.is_file():
                 continue
             if any(part.lower() in ("0ld", "old") for part in p.parts):
@@ -422,9 +400,7 @@ def _read_kazari_store() -> dict:
         if not isinstance(raw, dict) or not isinstance(raw.get("kazari"), list):
             raise ValueError("Formato kazari non valido")
     except Exception:
-        store = _default_kazari_store()
-        _write_kazari_store(store)
-        return store
+        raise HTTPException(503, f"{KAZARI_FILE.name} è illeggibile: non lo modifico. Ripristinalo da .backup o da Drive.")
 
     cleaned_list: list[dict] = []
     seen_ids: set[str] = set()
@@ -471,10 +447,7 @@ def _read_kazari_store() -> dict:
 def _write_kazari_store(store: dict) -> None:
     try:
         KAZARI_FILE.parent.mkdir(parents=True, exist_ok=True)
-        KAZARI_FILE.write_text(
-            json.dumps(store, ensure_ascii=False, indent=2),
-            encoding="utf-8",
-        )
+        safe_write(KAZARI_FILE, json.dumps(store, ensure_ascii=False, indent=2))
     except OSError as exc:
         raise HTTPException(500, f"Impossibile salvare i Kazari: {exc}")
 
@@ -537,7 +510,7 @@ def _read_substrati_store() -> dict:
     try:
         raw = json.loads(SUBSTRATI_FILE.read_text(encoding="utf-8", errors="replace"))
     except Exception:
-        raw = {}
+        raise HTTPException(503, f"{SUBSTRATI_FILE.name} è illeggibile: non lo modifico. Ripristinalo da .backup o da Drive.")
     items_in = raw.get("presets") if isinstance(raw, dict) else None
     if not isinstance(items_in, list):
         store = _default_substrati_store()
@@ -572,10 +545,7 @@ def _read_substrati_store() -> dict:
 def _write_substrati_store(store: dict) -> None:
     try:
         SUBSTRATI_FILE.parent.mkdir(parents=True, exist_ok=True)
-        SUBSTRATI_FILE.write_text(
-            json.dumps(store, ensure_ascii=False, indent=2),
-            encoding="utf-8",
-        )
+        safe_write(SUBSTRATI_FILE, json.dumps(store, ensure_ascii=False, indent=2))
     except OSError as exc:
         raise HTTPException(500, f"Impossibile salvare i preset di substrato: {exc}")
 
@@ -605,7 +575,7 @@ def _apply_substrate_to_plant_file(path: Path, preset: dict) -> None:
         preset["componenti"],
     )
     updated_md = update_section_md(old_md, sec_title, new_body)
-    path.write_text(updated_md, encoding="utf-8")
+    safe_write(path, updated_md)
 
 
 @app.get("/api/substrati")
@@ -799,7 +769,7 @@ def _read_vasi_store() -> dict:
     try:
         raw = json.loads(VASI_PRESET_FILE.read_text(encoding="utf-8", errors="replace"))
     except Exception:
-        raw = {}
+        raise HTTPException(503, f"{VASI_PRESET_FILE.name} è illeggibile: non lo modifico. Ripristinalo da .backup o da Drive.")
     items_in = raw.get("presets") if isinstance(raw, dict) else None
     if not isinstance(items_in, list):
         store = _default_vasi_store()
@@ -819,10 +789,7 @@ def _read_vasi_store() -> dict:
 def _write_vasi_store(store: dict) -> None:
     try:
         VASI_PRESET_FILE.parent.mkdir(parents=True, exist_ok=True)
-        VASI_PRESET_FILE.write_text(
-            json.dumps(store, ensure_ascii=False, indent=2),
-            encoding="utf-8",
-        )
+        safe_write(VASI_PRESET_FILE, json.dumps(store, ensure_ascii=False, indent=2))
     except OSError as exc:
         raise HTTPException(500, f"Impossibile salvare i preset vaso: {exc}")
 
@@ -950,7 +917,7 @@ def _apply_vaso_preset_to_plant_file(path: Path, preset: dict) -> None:
         updated = raw[:sec_match.start(1)] + new_body + "\n\n" + raw[sec_match.end(1):]
     else:
         updated = raw.rstrip() + "\n\n## Coltivazione\n" + new_body + "\n"
-    path.write_text(updated, encoding="utf-8")
+    safe_write(path, updated)
 
 
 @app.post("/api/vasi-preset/{vid}/assign")
@@ -1477,20 +1444,24 @@ async def aggiorna_sezione(pid: str, payload: dict):
         old_md = update_header_md(old_md, new_titolo, new_stile_titolo, new_fascia_titolo)
 
     fmeta = parse_filename_metadata(path.name)
+    body_md = conserva_voci(old_md, sec_title, body_md)
     updated_md = update_section_md(old_md, sec_title, body_md)
     parsed_after = parse_markdown(updated_md)
     eff_cat = parsed_after.get("categoria") or fmeta.get("taglia")
     eff_style = parsed_after.get("stile") or fmeta.get("stile")
-    updated_md = ensure_auto_target_in_markdown(updated_md, eff_cat)
-    if sec_title.strip().lower() == "stile" or any(
+    low = sec_title.lower()
+    ricalcola = any(k in low for k in ("rilevazion", "target", "dimension", "tassonom", "botanich"))
+    if ricalcola:
+        updated_md = ensure_auto_target_in_markdown(updated_md, eff_cat)
+    if low.strip() == "stile" or (ricalcola and any(
         (s.get("title") or "").strip().lower() == "stile" for s in parsed_after.get("sezioni") or []
-    ):
+    )):
         updated_md = sync_stile_in_markdown(updated_md, eff_style if sec_title.strip().lower() != "stile" else None, eff_cat)
 
     if has_header_update:
         updated_md = update_header_md(updated_md, new_titolo, new_stile_titolo, new_fascia_titolo)
 
-    path.write_text(updated_md, encoding="utf-8")
+    safe_write(path, updated_md)
     return {"ok": True}
 
 
@@ -1511,7 +1482,7 @@ def aggiungi_intervento(
     path = _files()[pid]
     old_md = path.read_text(encoding="utf-8", errors="replace")
     updated_md = append_user_intervento_md(old_md, data_str, tipo_str, descrizione)
-    path.write_text(updated_md, encoding="utf-8")
+    safe_write(path, updated_md)
     return {"ok": True}
 
 
@@ -1535,7 +1506,7 @@ def modifica_intervento(
     updated_md, ok = update_user_intervento_md(old_md, uid.strip(), data_str, tipo_str, descrizione)
     if not ok:
         raise HTTPException(404, "Intervento non trovato nella scheda Markdown")
-    path.write_text(updated_md, encoding="utf-8")
+    safe_write(path, updated_md)
     return {"ok": True}
 
 
@@ -1547,7 +1518,7 @@ def elimina_intervento(pid: str, uid: str):
     updated_md, ok = delete_user_intervento_md(old_md, uid.strip())
     if not ok:
         raise HTTPException(404, "Intervento non trovato nella scheda Markdown")
-    path.write_text(updated_md, encoding="utf-8")
+    safe_write(path, updated_md)
     return {"ok": True}
 
 
@@ -1711,8 +1682,9 @@ async def aggiungi(
     if target.exists() and not sovrascrivi:
         raise HTTPException(409, f"Esiste già una scheda '{target.name}'")
 
-    target.write_text(md, encoding="utf-8")
+    safe_write(target, md)
     pid = next(i for i, p in _files().items() if p == target)
+    gal.link(pid, pid)
     res = await _importa(pid, foto, modificati) if foto else None
 
     assigned_kazari_id = None
@@ -1831,7 +1803,7 @@ def aggiungi_intervento_batch(
         path = files_map[pid]
         old_md = path.read_text(encoding="utf-8", errors="replace")
         updated_md = append_user_intervento_md(old_md, data_str, tipo_str, descrizione)
-        path.write_text(updated_md, encoding="utf-8")
+        safe_write(path, updated_md)
         updated_ids.append(pid)
 
     if not updated_ids:

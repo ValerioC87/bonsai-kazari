@@ -425,6 +425,7 @@ def parse_markdown(md: str) -> dict:
             stack.append((indent, node))
         else:
             node = _node(line.strip())
+            node["plain"] = True
             current["items"].append(node)
             stack = []
 
@@ -1197,6 +1198,37 @@ def _is_rilevazioni_section_title(title: str) -> bool:
     return any(k in t for k in ("rilevazion", "target", "dimension"))
 
 
+def conserva_voci(old_md: str, section_title: str, new_body: str) -> str:
+    """Riporta nel nuovo testo le voci della vecchia sezione che il modulo di modifica non conosce."""
+    if _is_rilevazioni_section_title(section_title):
+        stesso, noti = _is_rilevazioni_section_title, _REL_CHIAVI + _REL_GRUPPI
+    elif _is_stile_section_title(section_title):
+        stesso, noti = _is_stile_section_title, ("stile", "descrizione", "altezza rami", "trunk chop")
+    else:
+        return new_body
+    sec = next((s for s in parse_markdown(old_md)["sezioni"] if stesso(s.get("title", ""))), None)
+    if not sec:
+        return new_body
+    presenti = {m.strip().lower() for m in re.findall(r"\*\*(.+?):\*\*", new_body)}
+    righe = {re.sub(r"^\s*[-*+]\s+", "", r).replace("**", "").strip() for r in new_body.split("\n")}
+
+    def ignote(nodes):
+        out = []
+        for n in nodes:
+            k = (n.get("key") or "").strip().lower()
+            gruppo = k in _REL_GRUPPI and not n.get("value")
+            gestita = k in presenti or (k.startswith(noti) and not k.startswith("altezza totale dal"))
+            testo = (n.get("text") or "").replace("**", "").strip()
+            if gruppo or gestita:
+                out.extend(ignote(n.get("children") or []))
+            elif k or testo not in righe:
+                out.append(n)
+        return out
+
+    extra = _render_nodes(ignote(sec.get("items") or []))
+    return "\n".join([new_body.rstrip(), *extra]) if extra else new_body
+
+
 def update_header_md(md: str, titolo: str, stile: str = "", fascia: str = "") -> str:
     """Aggiorna la riga H1 '# Titolo — Stile / Fascia' nel file Markdown."""
     cleaned = md.lstrip("\ufeff").replace("\r\n", "\n")
@@ -1348,9 +1380,56 @@ def resolve_size_target_preset(taglia_or_cat: str | None) -> dict[str, str] | No
 
 def _clean_val_or_empty(val: str | None) -> str:
     s = str(val or "").strip()
-    if not s or re.fullmatch(r"(\[da rilevare\]|da rilevare|n/d|nd|-|—)", s, flags=re.I):
+    if not s or re.fullmatch(r"(\[da (rilevare|definire|calcolare|verificare)\]|da rilevare|n/d|nd|-|—)", s, flags=re.I):
         return ""
     return s
+
+
+_REL_CHIAVI = (
+    "altezza totale", "altezza attuale", "altezza tronco", "ingombro orizzontale",
+    "larghezza tronco", "calibro tronco", "calibro base", "larghezza nebari", "largezza nebari",
+    "data rilevazione", "data inserimento", "note anatomiche", "impostazione strutturale",
+    "classe", "taglia", "categoria taglia", "target altezza finale", "altezza target",
+    "target calibro tronco", "target calibro tonco", "target calibro base", "età certa", "eta certa",
+    "età stimata", "eta stimata",
+)
+_REL_GRUPPI = ("target", "rilevazioni attuali")
+
+
+def _leftover(nodes: list[dict], usati: list[str]) -> list[dict]:
+    """Voci che lo schema dell'app non rappresenta: vanno conservate così come sono."""
+    out: list[dict] = []
+    for n in nodes or []:
+        k = (n.get("key") or "").strip().lower()
+        v = _clean_val_or_empty(n.get("value"))
+        figli = _leftover(n.get("children") or [], usati)
+        if k in _REL_GRUPPI and not v:
+            out.extend(figli)
+            continue
+        noto = k.startswith(_REL_CHIAVI) and not k.startswith("altezza totale dal")
+        assorbito = noto and (not v or v in usati)
+        if not assorbito:
+            out.append({**n, "children": figli})
+        else:
+            out.extend(figli)
+    return out
+
+
+def _render_nodes(nodes: list[dict], livello: int = 0) -> list[str]:
+    lines: list[str] = []
+    for n in nodes or []:
+        pad = "  " * livello
+        testo = n.get("text") or ""
+        if n.get("key"):
+            corpo = f"**{n['key']}:** {n.get('value') or ''}".rstrip()
+        else:
+            corpo = testo or n.get("value") or ""
+        if n.get("plain") and (not n.get("key") or testo.startswith(("#", "|", ">"))):
+            lines.append(testo)
+        else:
+            lines.append(f"{pad}- {corpo}")
+        lines.extend(_render_nodes(n.get("children") or [], livello + 1))
+    return lines
 
 
 def normalize_rilevazioni_section_items(sections: list[dict], categoria: str | None) -> None:
@@ -1431,9 +1510,17 @@ def normalize_rilevazioni_section_items(sections: list[dict], categoria: str | N
                 note_anat = f"{note_anat}; {joined_extra}".strip("; ").strip()
 
         taglia_val = (chosen_preset["taglia"] if chosen_preset else vals_by_key.get("taglia")) or "[Da rilevare]"
-        target_h_val = (chosen_preset["altezza"] if chosen_preset else vals_by_key.get("target altezza finale")) or "[Da rilevare]"
-        target_t_val = (chosen_preset["tronco"] if chosen_preset else vals_by_key.get("target calibro tronco")) or "[Da rilevare]"
-        target_n_val = (chosen_preset["nebari"] if chosen_preset else vals_by_key.get("larghezza nebari")) or "[Da rilevare]"
+        # Un target scritto a mano vince; quelli standard seguono la Taglia scelta
+        def target(campo: str, chiave: str) -> str:
+            mio = vals_by_key.get(chiave) or ""
+            standard = {s[campo] for s in BONSAI_SIZE_TARGETS.values()}
+            if mio and mio not in standard:
+                return mio
+            return (chosen_preset[campo] if chosen_preset else mio) or "[Da rilevare]"
+
+        target_h_val = target("altezza", "target altezza finale")
+        target_t_val = target("tronco", "target calibro tronco")
+        target_n_val = target("nebari", "larghezza nebari")
 
         target_children = [
             {"key": "Taglia", "value": taglia_val, "children": []},
@@ -1461,9 +1548,13 @@ def normalize_rilevazioni_section_items(sections: list[dict], categoria: str | N
             {"key": "Note Anatomiche", "value": note_anat or "[Da rilevare]", "children": []},
         ]
 
+        usati = [c["value"] for c in target_children + current_children]
+        usati += [taglia_val.lower(), *note_anat.split("; ")]
+        extra = _leftover(sec.get("items") or [], usati)
         sec["items"] = [
             {"key": "Target", "value": "", "children": target_children},
             {"key": "Rilevazioni Attuali", "value": "", "children": current_children},
+            *extra,
         ]
 
 
@@ -1489,18 +1580,7 @@ def ensure_auto_target_in_markdown(md: str, categoria: str | None) -> str:
                         chosen_taglia = cv
                     break
 
-    lines_out: list[str] = []
-    for grp in rel_sec.get("items") or []:
-        gkey = grp.get("key")
-        if not gkey:
-            continue
-        lines_out.append(f"- **{gkey}:**")
-        for ch in grp.get("children") or []:
-            ck = ch.get("key")
-            cv = ch.get("value") or "[Da rilevare]"
-            lines_out.append(f"  - **{ck}:** {cv}")
-
-    new_body = "\n".join(lines_out)
+    new_body = "\n".join(_render_nodes(rel_sec.get("items") or []))
     updated = update_section_md(md, rel_sec["title"], new_body)
 
     if chosen_taglia:
@@ -1833,11 +1913,16 @@ def normalize_stile_section_items(
     else:
         tc_val = "Verifica nella tab Interventi → Calendario Operazioni."
 
+    note_mie = [
+        n for n in ((stile_sec or {}).get("items") or [])
+        if not (n.get("key") or "").strip().lower().startswith(("stile", "descrizione", "altezza rami", "trunk chop"))
+    ]
     new_items = [
         {"key": "Stile Scelto", "value": style_display, "children": []},
         {"key": "Descrizione Stile", "value": desc_val, "children": []},
         {"key": "Altezza Rami Principali", "value": branch_val, "children": []},
         {"key": "Trunk Chop", "value": tc_val, "children": []},
+        *note_mie,
     ]
 
     if stile_sec:
@@ -1871,14 +1956,12 @@ def sync_stile_in_markdown(md: str, stile: str | None, categoria: str | None) ->
     if not stile_sec:
         return md
 
-    chosen_style = None
-    lines_out: list[str] = []
-    for it in stile_sec.get("items") or []:
-        k = it.get("key")
-        v = it.get("value") or "[Da definire]"
-        if k == "Stile Scelto" and _clean_val_or_empty(v):
-            chosen_style = v
-        lines_out.append(f"- **{k}:** {v}")
+    chosen_style = next(
+        (it["value"] for it in stile_sec.get("items") or []
+         if it.get("key") == "Stile Scelto" and _clean_val_or_empty(it.get("value"))),
+        None,
+    )
+    lines_out = _render_nodes(stile_sec.get("items") or [])
 
     updated = update_section_md(md, "Stile", "\n".join(lines_out))
 

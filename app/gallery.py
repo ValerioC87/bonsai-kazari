@@ -37,6 +37,10 @@ FILENAME_DT = re.compile(
 LOCK = threading.RLock()
 
 
+class IndiceIlleggibile(Exception):
+    """index.json presente ma non leggibile (es. sincronizzazione in corso): non va sovrascritto."""
+
+
 def _now() -> datetime:
     return datetime.now(TZ).replace(tzinfo=None)
 
@@ -105,10 +109,14 @@ class Gallery:
         if p.is_file():
             try:
                 idx = json.loads(p.read_text(encoding="utf-8"))
-            except (OSError, ValueError):
-                pass
-        idx["foto"] = [e for e in idx.get("foto", []) if (self._dir(pid) / e["file"]).is_file()]
+            except (OSError, ValueError) as exc:
+                raise IndiceIlleggibile(f"Indice foto illeggibile ({pid}): riprova a sincronizzazione finita") from exc
+        idx.setdefault("foto", [])
         return idx
+
+    def _visibili(self, pid: str, idx: dict) -> list[dict]:
+        """Solo le foto presenti su disco; le altre restano nell'indice finché arrivano."""
+        return [e for e in idx["foto"] if (self._dir(pid) / e["file"]).is_file()]
 
     def _save(self, pid: str, idx: dict) -> None:
         d = self._dir(pid)
@@ -148,7 +156,12 @@ class Gallery:
         sha = hashlib.sha1(data).hexdigest()
         for e in idx["foto"]:
             if e["sha1"] == sha:
-                return e, False
+                path = self._dir(pid) / e["file"]
+                if path.is_file():
+                    return e, False
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(data)
+                return e, True
 
         dt, fonte = detect_date(img, filename, client_ms)
         fid = f"{dt:%Y-%m-%d_%H%M%S}_{sha[:6]}"
@@ -169,12 +182,15 @@ class Gallery:
             idx = self._load(pid)
             entry, new = self._add(pid, idx, data, filename, client_ms)
             if new:
-                self._save(pid, idx)
+                self._save(pid, idx)  # salva anche le voci non ancora sincronizzate
             return entry, new
 
     def list(self, pid: str) -> dict:
-        idx = self._load(pid)
-        fotos = sorted(idx["foto"], key=lambda e: (e["data"], e["id"]))
+        try:
+            idx = self._load(pid)
+        except IndiceIlleggibile:
+            idx = {"profilo": None, "foto": []}
+        fotos = sorted(self._visibili(pid, idx), key=lambda e: (e["data"], e["id"]))
         ids = {e["id"] for e in fotos}
         explicit = idx.get("profilo") if idx.get("profilo") in ids else None
         profilo = explicit or (fotos[-1]["id"] if fotos else None)  # default: la più recente
@@ -188,7 +204,7 @@ class Gallery:
         return self.list(pid)["profilo"]
 
     def count(self, pid: str) -> int:
-        return len(self._load(pid)["foto"])
+        return len(self.list(pid)["foto"])
 
     def _find(self, idx: dict, fid: str):
         return next((e for e in idx["foto"] if e["id"] == fid), None)
@@ -226,7 +242,7 @@ class Gallery:
         with LOCK:
             idx = self._load(pid)
             e = self._find(idx, fid)
-            if not e:
+            if not e or not (self._dir(pid) / e["file"]).is_file():
                 return False
             old = datetime.fromisoformat(e["data"])
             new = d.replace(hour=old.hour, minute=old.minute, second=old.second)
@@ -246,7 +262,7 @@ class Gallery:
         with LOCK:
             idx = self._load(pid)
             e = self._find(idx, fid)
-        if not e:
+        if not e or not (self._dir(pid) / e["file"]).is_file():
             return None
         src = self._dir(pid) / e["file"]
         if size not in SIZES:

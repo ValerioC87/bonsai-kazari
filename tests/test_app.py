@@ -1,0 +1,139 @@
+"""Controlli sui dati dell'utente. Esecuzione:  python -m unittest discover tests"""
+import io
+import json
+import os
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+
+TMP = Path(tempfile.mkdtemp())
+os.environ["PIANTE_DIR"] = str(TMP / "piante")
+os.environ["FOTO_DIR"] = str(TMP / "foto")
+
+from fastapi.testclient import TestClient  # noqa: E402
+from PIL import Image  # noqa: E402
+
+from app import main  # noqa: E402
+
+ROOT = Path(__file__).parent.parent
+MODELLO = (ROOT / "app" / "modello.md").read_text(encoding="utf-8")
+MIE = ["00,00 cm", "00,00 mm", "Descrizione libera.", "00,00 – 00,00 cm"]
+
+
+def scheda(nome):
+    return f"# {nome}\n\n## 1. Tassonomia\n- **Specie:** {nome}\n"
+
+
+def jpg(colore):
+    b = io.BytesIO()
+    Image.new("RGB", (40, 40), colore).save(b, "JPEG")
+    return b.getvalue()
+
+
+class Dati(unittest.TestCase):
+    def setUp(self):
+        for d in (main.PIANTE_DIR, main.FOTO_DIR):
+            shutil.rmtree(d, ignore_errors=True)
+        main.PIANTE_DIR.mkdir(parents=True)
+        main.PLANTS_FOTO_DIR.mkdir(parents=True)
+        main.gal._inner = None
+        self.c = TestClient(main.app)
+
+    def crea(self, nome, md=None):
+        r = self.c.post("/api/piante", data={"testo": md or scheda(nome), "nome_file": nome})
+        self.assertEqual(r.status_code, 201, r.text)
+        return r.json()["id"]
+
+    def foto(self, pid, colore):
+        r = self.c.post(f"/api/piante/{pid}/galleria", files=[("foto", (f"{colore}.jpg", jpg(colore), "image/jpeg"))])
+        self.assertEqual(r.status_code, 200, r.text)
+
+    def quante(self, pid):
+        return len(self.c.get(f"/api/piante/{pid}/galleria").json()["foto"])
+
+    def test_leggere_non_scrive(self):
+        f = main.PIANTE_DIR / "a.md"
+        f.write_text(MODELLO, encoding="utf-8")
+        for url in ("/api/piante", "/api/piante/a", "/api/calendario", "/api/kazari"):
+            self.assertEqual(self.c.get(url).status_code, 200, url)
+        self.assertEqual(f.read_text(encoding="utf-8"), MODELLO)
+
+    def test_salvare_dal_modulo_conserva_le_mie_voci(self):
+        pid = self.crea("a", MODELLO)
+        corpo = "- **Target:**\n  - **Taglia:** Shohin\n- **Rilevazioni Attuali:**\n  - **Altezza Totale:** 16 cm"
+        for _ in range(3):
+            r = self.c.put(f"/api/piante/{pid}/sezione",
+                           json={"sezione_titolo": "Rilevazioni & Target Dimensionale", "markdown_sezione": corpo})
+            self.assertEqual(r.status_code, 200, r.text)
+        md = main._files()[pid].read_text(encoding="utf-8")
+        for valore in MIE + ["16 cm"]:
+            self.assertEqual(md.count(valore), MODELLO.count(valore) or 1, f"{valore}\n{md}")
+        self.assertTrue(list((main.PIANTE_DIR / ".backup").glob("*.bak")))
+        self.assertEqual(len(main._files()), 1)
+
+    def test_storico_misurazioni_resta(self):
+        pid = self.crea("a", MODELLO)
+        corpo = ("- **Rilevazioni Attuali:**\n  - **Altezza Totale:** 16 cm\n"
+                 "  - **Storico Misurazioni:**\n    - **2026-01-01:** Alt. tot: 12 cm")
+        for _ in range(2):
+            self.c.put(f"/api/piante/{pid}/sezione",
+                       json={"sezione_titolo": "Rilevazioni & Target Dimensionale", "markdown_sezione": corpo})
+        md = main._files()[pid].read_text(encoding="utf-8")
+        self.assertEqual(md.count("Alt. tot: 12 cm"), 1, md)
+
+    def test_kazari_illeggibile_non_viene_sostituito(self):
+        main.KAZARI_FILE.write_text("{troncato", encoding="utf-8")
+        self.assertEqual(self.c.get("/api/kazari").status_code, 503)
+        self.assertEqual(main.KAZARI_FILE.read_text(encoding="utf-8"), "{troncato")
+
+    def test_niente_foto_altrui(self):
+        a = self.crea("Pinus Sylvestris")
+        self.foto(a, "red")
+        main._files()[a].unlink()
+        self.assertEqual(self.quante(self.crea("Pinus Mugo")), 0)
+
+    def test_cartella_con_nome_diverso(self):
+        pid = self.crea("Ginkgo_Biloba_2027")
+        main.gal.unlink(pid)
+        cartella = main.PLANTS_FOTO_DIR / "ginkgo-biloba-vecchio-nome"
+        cartella.mkdir()
+        (cartella / "x.jpg").write_bytes(jpg("red"))
+        (cartella / "index.json").write_text(json.dumps(
+            {"profilo": None, "foto": [{"id": "x", "file": "x.jpg", "data": "2026-01-01T00:00:00",
+                                        "fonte": "exif", "sha1": "0", "originale": "x.jpg"}]}))
+        main._files()[pid].write_text(scheda("Ginkgo Biloba vecchio nome"), encoding="utf-8")
+        self.assertEqual(self.quante(pid), 1)
+
+    def test_eliminare_sposta_nel_cestino(self):
+        a = self.crea("Acer")
+        self.foto(a, "red")
+        self.assertEqual(self.c.delete(f"/api/piante/{a}").status_code, 200)
+        self.assertEqual(len(list((main.PLANTS_FOTO_DIR / "_cestino").rglob("2*/*.jpg"))), 1)
+        self.assertTrue(list((main.PIANTE_DIR / ".backup").glob("Acer.md.*.bak")))
+
+    def test_foto_non_ancora_sincronizzata_resta_in_indice(self):
+        a = self.crea("Acer")
+        self.foto(a, "red")
+        originale = next(main.PLANTS_FOTO_DIR.glob(f"{a}/2*/*.jpg"))
+        dati = originale.read_bytes()
+        originale.unlink()
+        self.foto(a, "blue")
+        self.assertEqual(self.quante(a), 1)
+        originale.write_bytes(dati)
+        self.assertEqual(self.quante(a), 2)
+
+    def test_ogni_scheda_letta_poche_volte(self):
+        for i in range(20):
+            self.crea(f"Specie{i} Prova{i}")
+        conta, originale = [0], main.parse_markdown
+        main.parse_markdown = lambda md: (conta.__setitem__(0, conta[0] + 1), originale(md))[1]
+        try:
+            self.c.get("/api/piante")
+        finally:
+            main.parse_markdown = originale
+        self.assertLessEqual(conta[0], 20)
+
+
+if __name__ == "__main__":
+    unittest.main()
