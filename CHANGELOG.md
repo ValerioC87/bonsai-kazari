@@ -10,6 +10,7 @@
 - Le foto non ancora sincronizzate restano nell'indice.
 - Lettura più veloce; le cartelle delle foto non vengono più scandagliate in cerca di schede.
 - Test automatici in `tests/`.
+- L'immagine Docker viene costruita da GitHub e pubblicata su `ghcr.io`: il NAS la scarica soltanto.
 
 ## 2.14.1 (13/12/2026)
 - Le foto si leggono dalla cartella sincronizzata con Drive: `Shohin Kazari/Data/Images/Gallery`.

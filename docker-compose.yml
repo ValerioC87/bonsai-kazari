@@ -1,7 +1,7 @@
 services:
   bonsai-kazari:
-    build: .
-    image: bonsai-kazari:2.15.0
+    image: ghcr.io/valerioc87/bonsai-kazari:latest
+    pull_policy: always
     container_name: bonsai-kazari
     restart: unless-stopped
     ports:
