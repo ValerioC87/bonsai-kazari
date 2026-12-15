@@ -1,5 +1,12 @@
 # Novità
 
+## 2.17.0 (15/12/2026)
+- Il calendario legge il nuovo prontuario **ChemTL v1.1** con i tre protocolli per gruppo botanico (Conifere, Latifoglie, Acidofile): ogni sabato mostra l'intervento di ciascun gruppo e le piante a cui si applica. Il vecchio formato continua a funzionare.
+- Gruppo di ogni pianta: dalla voce `Gruppo Botanico` nella scheda se presente; altrimenti Kanuma nel substrato = Acidofile, divisione o genere delle conifere = Conifere, il resto = Latifoglie.
+- Eccezione «crescita indisturbata» (es. *Pinus parviflora*): niente OrtoFast e un solo richiamo di Vialca 30-10-10 a maggio; i passaggi da saltare compaiono barrati.
+- Nuova card **Protocollo nutrizionale** nel tab Interventi della pianta, con gruppo, motivo e prossimi interventi.
+- Se esistono più versioni del prontuario, viene usata la più recente.
+
 ## 2.16.0 (15/12/2026)
 - Strumenti riorganizzato in due tab: **Operazioni di gruppo** (selezioni le piante una volta sola) e **Ricette e vasi** (archivio).
 - Nuovo **Rinvaso completo**: data, vaso e ricetta applicati insieme a più piante, con riepilogo di conferma e aggiornamento di Coltivazione, Substrato e Interventi. Mostra quanti litri e grammi di miscela servono.

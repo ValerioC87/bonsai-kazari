@@ -706,6 +706,156 @@ def parse_prontuario_markdown(md: str) -> tuple[list[dict], list[dict]]:
     return daily_events, period_events
 
 
+# ---------------------------------------------------------------------------
+# Protocollo per gruppo botanico (ChemTL v1.1): Conifere / Latifoglie / Acidofile
+# ---------------------------------------------------------------------------
+GRUPPI = {"conifere": "Conifere", "latifoglie": "Latifoglie", "acidofile": "Acidofile"}
+DATE_HEADING_RE = re.compile(r"^###\s*\[(20\d{2})-(\d{2})-(\d{2})\]\s*(.*)$")
+GENERI_CONIFERE = {"pinus", "juniperus", "larix", "taxus", "cedrus", "picea", "abies", "cupressus", "chamaecyparis",
+                   "thuja", "thujopsis", "cryptomeria", "podocarpus", "tsuga", "sequoia", "metasequoia", "taxodium",
+                   "cephalotaxus", "pseudotsuga", "cunninghamia"}
+GENERI_ACIDOFILE = {"rhododendron", "azalea", "camellia", "enkianthus", "stewartia", "vaccinium", "pieris",
+                    "kalmia", "gardenia", "leucothoe", "andromeda"}
+
+
+def _split_top(text: str, sep: str = "|") -> list[str]:
+    """Divide sul separatore solo fuori dalle parentesi (i dosaggi contengono '|')."""
+    parts, depth, cur = [], 0, []
+    for ch in text:
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth = max(0, depth - 1)
+        if ch == sep and depth == 0:
+            parts.append("".join(cur).strip())
+            cur = []
+        else:
+            cur.append(ch)
+    parts.append("".join(cur).strip())
+    return parts
+
+
+def is_protocollo_per_gruppo(md: str) -> bool:
+    return bool(re.search(r"(?m)^###\s*\[20\d{2}-\d{2}-\d{2}\]", md or ""))
+
+
+def parse_protocollo_gruppi(md: str) -> list[dict]:
+    """Un evento per data e per gruppo botanico, dal formato '### [AAAA-MM-GG] ...' + '- **GRUPPO:** Azione | Prodotti | Note: ...'."""
+    clean = _unscape_md(md)
+    fase = ""
+    data = giorno = None
+    events: list[dict] = []
+    for raw in clean.split("\n"):
+        line = raw.strip()
+        m = DATE_HEADING_RE.match(line)
+        if m:
+            data = _safe_date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+            giorno = strip_md(m.group(4)).strip()
+            continue
+        if line.startswith("### "):
+            fase, data, giorno = strip_md(line[4:]), None, None
+            continue
+        if line.startswith("## "):
+            data = None
+            continue
+        if not data or not line.startswith(("- ", "* ")):
+            continue
+        mg = re.match(r"^[-*]\s+\*\*([A-ZÀ-Ü ]+):\*\*\s*(.*)$", line)
+        if not mg or mg.group(1).strip().lower() not in GRUPPI:
+            continue
+        gruppo = mg.group(1).strip().lower()
+        campi = _split_top(strip_md(mg.group(2)))
+        azione = campi[0] if campi else ""
+        note = ""
+        prodotti = ""
+        for c in campi[1:]:
+            if c.lower().startswith("note:"):
+                note = c[5:].strip()
+            elif not prodotti:
+                prodotti = c
+        dettaglio = prodotti + (f" — Note: {note}" if note else "")
+        events.append({
+            "data": data, "fonte": "prontuario", "categoria": "fertirrigazione",
+            "gruppo": gruppo, "gruppo_label": GRUPPI[gruppo],
+            "titolo": azione or "Fertirrigazione", "dettaglio": dettaglio.strip(" —"),
+            "prodotti": prodotti, "note": note, "fase": fase, "giorno": giorno or "",
+        })
+    return events
+
+
+def _flag_si(val: str | None) -> bool | None:
+    v = (val or "").strip().lower()
+    if not v or v.startswith(("[", "da ")):
+        return None
+    if v.startswith(("s", "y", "true", "1", "vero")):
+        return True
+    if v.startswith(("n", "f", "0", "falso")):
+        return False
+    return None
+
+
+def gruppo_botanico(rec: dict) -> tuple[str, str]:
+    """(gruppo, motivo). Ordine: campo 'Gruppo Botanico' nella scheda, Kanuma nel substrato, divisione/genere."""
+    sez = rec.get("sezioni") or []
+    esplicito = _find_value(sez, "gruppo botanico", "protocollo nutrizionale", "gruppo nutrizionale")
+    if esplicito:
+        low = esplicito.lower()
+        for k in GRUPPI:
+            if k[:6] in low:
+                return k, "indicato nella scheda"
+    testo = " ".join(str(rec.get(k) or "") for k in ("specie", "titolo", "nome_comune")).lower()
+    genere = next((t for t in re.findall(r"[a-z]+", testo) if t in GENERI_CONIFERE | GENERI_ACIDOFILE), "")
+    sub_txt = " ".join(
+        f"{n.get('key') or ''} {n.get('value') or ''}"
+        for s in sez if "substrato" in (s.get("title") or "").lower() for n in _walk(s.get("items") or [])
+    ).lower()
+    if "kanuma" in sub_txt:
+        return "acidofile", "Kanuma nel substrato"
+    if genere in GENERI_ACIDOFILE:
+        return "acidofile", f"genere {genere.capitalize()}"
+    divisione = (_find_value(sez, "divisione") or "").lower()
+    if "pinophyta" in divisione or "gimnosperm" in divisione or "conifer" in divisione:
+        return "conifere", "divisione botanica"
+    if genere in GENERI_CONIFERE:
+        return "conifere", f"genere {genere.capitalize()}"
+    return "latifoglie", "predefinito (nessun indizio di conifera o acidofila)"
+
+
+def crescita_indisturbata(rec: dict) -> bool:
+    """Eccezione del protocollo: esemplari in crescita indisturbata / post-filatura (es. Pinus parviflora)."""
+    esplicito = _flag_si(_find_value(rec.get("sezioni") or [], "crescita indisturbata", "post-filatura", "post filatura"))
+    if esplicito is not None:
+        return esplicito
+    return "parviflora" in str(rec.get("specie") or rec.get("titolo") or "").lower()
+
+
+def _salta_evento(ev: dict, primo_30: str | None) -> bool:
+    """Per gli esemplari in crescita indisturbata: niente OrtoFast e un solo richiamo di Vialca 30-10-10 (maggio)."""
+    if ev["gruppo"] != "conifere":
+        return False
+    prod = ev.get("prodotti", "")
+    if "ortofast" in prod.lower():
+        return True
+    return "30-10-10" in prod and ev["data"] != primo_30
+
+
+def assegna_protocollo(events: list[dict], piante_records: list[dict]) -> list[dict]:
+    """Aggiunge a ogni evento l'elenco delle piante del gruppo, segnalando chi deve saltare."""
+    per_gruppo: dict[str, list[dict]] = {k: [] for k in GRUPPI}
+    for r in piante_records:
+        g, _ = gruppo_botanico(r)
+        per_gruppo[g].append({"id": r["id"], "titolo": r.get("titolo") or r["id"], "indisturbata": crescita_indisturbata(r)})
+    maggio = sorted(e["data"] for e in events
+                    if e["gruppo"] == "conifere" and "30-10-10" in e.get("prodotti", "") and e["data"][5:7] == "05")
+    primo_30 = maggio[0] if maggio else None
+    for ev in events:
+        ev["piante"] = [
+            {"id": p["id"], "titolo": p["titolo"], "salta": bool(p["indisturbata"] and _salta_evento(ev, primo_30))}
+            for p in per_gruppo[ev["gruppo"]]
+        ]
+    return events
+
+
 def _split_md_row(line: str) -> list[str]:
     parts = [c.strip() for c in line.strip().strip("|").split("|")]
     return [strip_md(p) for p in parts]
@@ -1139,7 +1289,10 @@ def build_calendar_payload(
 
     prontuario_daily: list[dict] = []
     if prontuario_md:
-        p_daily, p_periods = parse_prontuario_markdown(prontuario_md)
+        if is_protocollo_per_gruppo(prontuario_md):
+            p_daily, p_periods = assegna_protocollo(parse_protocollo_gruppi(prontuario_md), piante_records), []
+        else:
+            p_daily, p_periods = parse_prontuario_markdown(prontuario_md)
         prontuario_daily = p_daily
         for ev in p_daily:
             add_day_event(ev["data"], ev)

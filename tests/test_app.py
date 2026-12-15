@@ -138,6 +138,21 @@ class Dati(unittest.TestCase):
             self.assertIn(atteso, md)
         self.assertEqual(md.count("Rinvaso (Uekae)"), 1)
 
+    def test_protocollo_per_gruppo(self):
+        (main.PIANTE_DIR / "ChemTL_v1.1.md").write_text((ROOT / "tests" / "dati" / "ChemTL_v1.1.md").read_text(encoding="utf-8"), encoding="utf-8")
+        pino = self.crea("Pinus Parviflora", "# Pinus Parviflora\n\n## 1. Tassonomia\n- **Specie:** Pinus parviflora\n- **Divisione:** Pinophyta\n")
+        acero = self.crea("Acer Palmatum", scheda("Acer palmatum"))
+        azalea = self.crea("Azalea", scheda("Rhododendron indicum"))
+        self.assertEqual(len(main._files()), 3)  # il prontuario non è una scheda
+        cal = self.c.get("/api/calendario").json()["events_by_date"]
+        giorno = {e["gruppo"]: e for e in cal["2027-04-10"] if e["fonte"] == "prontuario"}
+        self.assertEqual(set(giorno), {"conifere", "latifoglie", "acidofile"})
+        self.assertEqual([p["id"] for p in giorno["acidofile"]["piante"]], [azalea])
+        self.assertEqual([p["id"] for p in giorno["latifoglie"]["piante"]], [acero])
+        self.assertTrue(giorno["conifere"]["piante"][0]["salta"])  # parviflora: niente OrtoFast
+        det = self.c.get(f"/api/piante/{pino}").json()["protocollo"]
+        self.assertEqual(det["gruppo"], "conifere")
+
     def test_ogni_scheda_letta_poche_volte(self):
         for i in range(20):
             self.crea(f"Specie{i} Prova{i}")

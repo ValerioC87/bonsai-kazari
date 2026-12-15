@@ -535,12 +535,16 @@ function openDayModal(isoDate, dayEvents, focusMode = "all") {
       const plantsInPeriod = (ev.piante_in_periodo || []).map(pr =>
         `<li><a href="#/pianta/${esc(pr.pianta_id)}" onclick="document.getElementById('day-dlg').close()">${esc(pr.pianta_titolo)}</a> — ${md(pr.periodo_testo)}</li>`
       ).join("");
+      const plantsOfGroup = (ev.piante || []).map(pr =>
+        `<a href="#/pianta/${esc(pr.id)}" onclick="document.getElementById('day-dlg').close()"${pr.salta ? ' style="text-decoration:line-through;opacity:.6" title="Esemplare in crescita indisturbata: salta questo passaggio"' : ""}>${esc(pr.titolo)}</a>`
+      ).join(" · ");
       return `<div class="ev-card ev-fert">
         <div class="ev-top">
-          <strong>${md(ev.titolo)}</strong>
+          <strong>${ev.gruppo_label ? `<span class="tag">${esc(ev.gruppo_label)}</span> ` : ""}${md(ev.titolo)}</strong>
           ${ev.fase ? `<span class="tag">${esc(ev.fase)}</span>` : ""}
         </div>
         ${ev.dettaglio ? `<p class="ev-desc">${md(ev.dettaglio)}</p>` : ""}
+        ${ev.gruppo_label ? `<p class="ev-desc"><b>Piante (${(ev.piante || []).length}):</b> ${plantsOfGroup || "nessuna nel gruppo"}</p>` : ""}
         ${plantsInPeriod ? `<div class="cross-box"><b>Piante con interventi nel periodo:</b><ul>${plantsInPeriod}</ul></div>` : ""}
       </div>`;
     }).join("")}</div></div>`
@@ -3334,7 +3338,17 @@ async function renderDetail(id) {
       ${exportBarHtml}
     </div>`;
 
-  const interventiHtml = `<div class="detail-stack">${plantUserInterventionsSection(p)}</div>`;
+  const protocolloHtml = (() => {
+    const pr = p.protocollo;
+    if (!pr) return "";
+    const righe = (pr.prossimi || []).map(x =>
+      `<li><span class="mini-date">${esc(x.data)}</span> ${x.salta ? "<s>" : ""}<b>${esc(x.titolo)}</b>${x.dettaglio ? ` — ${esc(x.dettaglio)}` : ""}${x.salta ? "</s> (da saltare: crescita indisturbata)" : ""}</li>`
+    ).join("");
+    return `<section class="card sec"><h3>Protocollo nutrizionale: ${esc(pr.gruppo_label)}</h3>
+      <p class="hint" style="margin:0 0 8px">Gruppo scelto in base a: ${esc(pr.motivo)}${pr.crescita_indisturbata ? " · esemplare in crescita indisturbata (niente OrtoFast, un solo richiamo di 30-10-10)" : ""}. Per cambiarlo aggiungi in Tassonomia la voce <code>Gruppo Botanico</code> (Conifere, Latifoglie o Acidofile).</p>
+      ${righe ? `<ul class="tree">${righe}</ul>` : `<p class="hint">Nessun intervento futuro nel prontuario${pr.file ? ` (${esc(pr.file)})` : ""}.</p>`}</section>`;
+  })();
+  const interventiHtml = `<div class="detail-stack">${protocolloHtml}${plantUserInterventionsSection(p)}</div>`;
 
   const galleriaHtml = `<div class="detail-stack"><div id="gal">${gallerySection()}</div></div>`;
 

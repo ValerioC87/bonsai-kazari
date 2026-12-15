@@ -37,7 +37,13 @@ from .parser import (
     update_header_md,
     update_section_md,
     extract_plant_matrice_operations,
+    GRUPPI,
+    assegna_protocollo,
     conserva_voci,
+    crescita_indisturbata,
+    gruppo_botanico,
+    is_protocollo_per_gruppo,
+    parse_protocollo_gruppi,
     parse_markdown,
     slugify,
 )
@@ -52,7 +58,7 @@ MAX_FOTO = 30_000_000
 MAX_FOTO_PER_RICHIESTA = 40
 
 PIANTE_DIR.mkdir(parents=True, exist_ok=True)
-app = FastAPI(title="Bonsai Kazari", version="2.16.0")
+app = FastAPI(title="Bonsai Kazari", version="2.17.0")
 SCRITTURE = asyncio.Lock()
 
 
@@ -341,7 +347,13 @@ def elimina_pianta(pid: str):
 
 
 
-def _find_aux_md(*patterns: str) -> tuple[str | None, str | None]:
+def _natural(name: str):
+    return [int(t) if t.isdigit() else t for t in re.split(r"(\d+)", name.lower())]
+
+
+def _find_aux_md(*patterns: str, latest: bool = False) -> tuple[str | None, str | None]:
+    """Primo file che corrisponde; con latest=True, la versione più recente (es. ChemTL_v1.2 prima di v1.1)."""
+    trovati: list[Path] = []
     search_dirs = [PIANTE_DIR, PIANTE_DIR.parent, Path("/data")]
     seen: set[Path] = set()
     for base_dir in search_dirs:
@@ -358,7 +370,12 @@ def _find_aux_md(*patterns: str) -> tuple[str | None, str | None]:
                 continue
             low = p.name.lower()
             if any(pat in low for pat in patterns):
-                return p.read_text(encoding="utf-8", errors="replace"), p.name
+                if not latest:
+                    return p.read_text(encoding="utf-8", errors="replace"), p.name
+                trovati.append(p)
+    if trovati:
+        best = max(trovati, key=lambda x: _natural(x.name))
+        return best.read_text(encoding="utf-8", errors="replace"), best.name
     return None, None
 
 
@@ -1425,7 +1442,7 @@ def elenco():
 @app.get("/api/calendario")
 def calendario():
     records = [_load(pid, path) for pid, path in _files().items()]
-    prontuario_md, prontuario_name = _find_aux_md("chemtl", "prontuario", "fertirrigazione")
+    prontuario_md, prontuario_name = _find_aux_md("chemtl", "prontuario", "fertirrigazione", latest=True)
     matrice_md, matrice_name = _find_aux_md("main_v1", "matrice", "shohin kazari", "collezione e protocollo")
     aux_found = [n for n in (prontuario_name, matrice_name) if n]
     return build_calendar_payload(
@@ -1436,6 +1453,22 @@ def calendario():
     )
 
 
+def _protocollo_pianta(plant: dict, all_records: list[dict]) -> dict | None:
+    """Gruppo botanico della pianta e prossimi interventi del protocollo ChemTL."""
+    md, nome = _find_aux_md("chemtl", "prontuario", "fertirrigazione", latest=True)
+    gruppo, motivo = gruppo_botanico(plant)
+    out = {"gruppo": gruppo, "gruppo_label": GRUPPI[gruppo], "motivo": motivo, "file": nome,
+           "crescita_indisturbata": crescita_indisturbata(plant), "prossimi": []}
+    if md and is_protocollo_per_gruppo(md):
+        oggi = datetime.now().date().isoformat()
+        eventi = [e for e in assegna_protocollo(parse_protocollo_gruppi(md), all_records)
+                  if e["gruppo"] == gruppo and e["data"] >= oggi]
+        for e in eventi[:4]:
+            mia = next((p for p in e["piante"] if p["id"] == plant["id"]), {})
+            out["prossimi"].append({k: e[k] for k in ("data", "titolo", "dettaglio")} | {"salta": bool(mia.get("salta"))})
+    return out
+
+
 @app.get("/api/piante/{pid}")
 def dettaglio(pid: str):
     _get(pid)
@@ -1443,6 +1476,7 @@ def dettaglio(pid: str):
     all_records = [_load(i, p) for i, p in files_map.items()]
     plant = next(r for r in all_records if r["id"] == pid)
     matrice_md, _ = _find_aux_md("main_v1", "matrice", "shohin kazari", "collezione e protocollo")
+    plant["protocollo"] = _protocollo_pianta(plant, all_records)
     plant["operazioni_matrice"] = extract_plant_matrice_operations(
         plant,
         matrice_md=matrice_md,
