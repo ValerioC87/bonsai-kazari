@@ -52,7 +52,7 @@ MAX_FOTO = 30_000_000
 MAX_FOTO_PER_RICHIESTA = 40
 
 PIANTE_DIR.mkdir(parents=True, exist_ok=True)
-app = FastAPI(title="Bonsai Kazari", version="2.15.0")
+app = FastAPI(title="Bonsai Kazari", version="2.16.0")
 SCRITTURE = asyncio.Lock()
 
 
@@ -561,7 +561,10 @@ def _build_substrato_section_md(nome: str, note: str, componenti: list[dict]) ->
 
 
 def _apply_substrate_to_plant_file(path: Path, preset: dict) -> None:
-    old_md = path.read_text(encoding="utf-8", errors="replace")
+    safe_write(path, _substrate_in_text(path.read_text(encoding="utf-8", errors="replace"), preset))
+
+
+def _substrate_in_text(old_md: str, preset: dict) -> str:
     parsed = parse_markdown(old_md)
     sec_title = "Substrato"
     for s in parsed.get("sezioni") or []:
@@ -574,8 +577,7 @@ def _apply_substrate_to_plant_file(path: Path, preset: dict) -> None:
         preset.get("note") or "",
         preset["componenti"],
     )
-    updated_md = update_section_md(old_md, sec_title, new_body)
-    safe_write(path, updated_md)
+    return update_section_md(old_md, sec_title, new_body)
 
 
 @app.get("/api/substrati")
@@ -710,20 +712,45 @@ def _default_vasi_store() -> dict:
                 "vaso_kazari": "Modello Certré Treviso — Ovale (16 cm, H 6 cm)",
                 "note": "Profilo elegante per Shohin e pre-bonsai in transizione.",
             },
-            {
-                "id": "mesh-pot-coltivazione-19x9x19",
-                "nome": "Meshpot Coltivazione 19×9×19 cm",
-                "tipologia": "Meshpot",
-                "materiale": "Plastica",
-                "forma": "Rettangolare",
-                "larghezza": "19 cm",
-                "altezza": "9 cm",
-                "profondita": "19 cm",
-                "vaso_kazari": "Mesh Pot 19×19×9 cm (Volume ~2,5 L)",
-                "note": "Rete ad alta aerazione e potatura radicale naturale.",
-            },
         ]
     }
+
+
+def _cm(val) -> float | None:
+    m = re.search(r"(-?\d+(?:[.,]\d+)?)\s*(mm|cm)?", str(val or ""))
+    if not m:
+        return None
+    n = float(m.group(1).replace(",", "."))
+    return n / 10 if (m.group(2) or "").lower() == "mm" else n
+
+
+def capacita_litri(larghezza, altezza, profondita, forma="", tipologia="") -> float | None:
+    """Volume utile stimato in litri (stesso calcolo dell'interfaccia)."""
+    l, a, p = _cm(larghezza), _cm(altezza), _cm(profondita)
+    if not l or not a or not p or min(l, a, p) <= 0:
+        return None
+    t = f"{forma} {tipologia}".lower()
+    f = 0.72
+    if "meshpot" in t or "coltivazione" in t:
+        f = 0.88
+    elif any(k in t for k in ("oval", "rotond", "tond", "circol")):
+        f = 0.62
+    elif any(k in t for k in ("quadrat", "rettangol")):
+        f = 0.74
+    return l * a * p * f / 1000
+
+
+def capacita_testo(litri: float | None) -> str:
+    if not litri:
+        return ""
+    if litri >= 1:
+        return f"{round(litri, 2):g}".replace(".", ",") + " L"
+    return f"{max(10, round(litri * 1000 / 5) * 5)} mL"
+
+
+# Densità apparente indicativa (g/mL, materiale asciutto) per stimare il peso della miscela
+DENSITA = {"akadama": 0.85, "kanuma": 0.8, "pomice": 0.6, "lapillo": 1.0, "kiryu": 0.75, "zeolite": 0.9,
+           "ghiaia": 1.4, "sabbia": 1.5, "perlite": 0.1, "torba": 0.25, "humus": 0.5, "corteccia": 0.25, "cocco": 0.2}
 
 
 def _clean_vaso_preset(raw: dict, fallback_id: str = "") -> dict | None:
@@ -736,7 +763,8 @@ def _clean_vaso_preset(raw: dict, fallback_id: str = "") -> dict | None:
     larghezza = str(raw.get("larghezza") or "").strip()
     altezza = str(raw.get("altezza") or "").strip()
     profondita = str(raw.get("profondita") or "").strip()
-    capacita = str(raw.get("capacita") or "").strip()
+    capacita = str(raw.get("capacita") or "").strip() or capacita_testo(
+        capacita_litri(larghezza, altezza, profondita, forma, tipologia))
     vaso_kazari = str(raw.get("vaso_kazari") or nome).strip()
     note = str(raw.get("note") or "").strip()
     if not nome and not vaso_kazari and not tipologia:
@@ -763,9 +791,7 @@ def _clean_vaso_preset(raw: dict, fallback_id: str = "") -> dict | None:
 
 def _read_vasi_store() -> dict:
     if not VASI_PRESET_FILE.exists():
-        store = _default_vasi_store()
-        _write_vasi_store(store)
-        return store
+        _write_vasi_store(_default_vasi_store())
     try:
         raw = json.loads(VASI_PRESET_FILE.read_text(encoding="utf-8", errors="replace"))
     except Exception:
@@ -783,7 +809,21 @@ def _read_vasi_store() -> dict:
             continue
         seen_ids.add(obj["id"])
         cleaned.append(obj)
-    return {"presets": cleaned}
+    if raw.get("seed", 0) < 2:  # inserisce i Meshpot una sola volta; se li elimini non tornano
+        for nome, d in (("Meshpot quadrato 19×19×9 cm", ("19 cm", "9 cm", "19 cm")),
+                        ("Meshpot quadrato 11×11×11 cm", ("11 cm", "11 cm", "11 cm"))):
+            if any((c["tipologia"], c["larghezza"], c["altezza"], c["profondita"]) == ("Meshpot", *d) for c in cleaned):
+                continue
+            obj = _clean_vaso_preset({"nome": nome, "tipologia": "Meshpot", "materiale": "Plastica", "forma": "Quadrato",
+                                      "larghezza": d[0], "altezza": d[1], "profondita": d[2]})
+            if obj["id"] in seen_ids:
+                continue
+            seen_ids.add(obj["id"])
+            cleaned.append(obj)
+        store = {"presets": cleaned, "seed": 2}
+        _write_vasi_store(store)
+        return store
+    return {"presets": cleaned, "seed": raw.get("seed", 2)}
 
 
 def _write_vasi_store(store: dict) -> None:
@@ -820,6 +860,10 @@ def _build_coltivazione_vaso_md(modalita: str, data: dict, storico_vasi: list[di
         lines.append(f"- **Altezza:** {data['altezza'].strip()}")
     if (data.get("profondita") or "").strip():
         lines.append(f"- **Profondità:** {data['profondita'].strip()}")
+    cap = (data.get("capacita") or "").strip() or capacita_testo(capacita_litri(
+        data.get("larghezza"), data.get("altezza"), data.get("profondita"), data.get("forma"), data.get("tipologia")))
+    if cap:
+        lines.append(f"- **Capacità:** {cap}")
     if (data.get("vaso_kazari") or "").strip():
         lines.append(f"- **Vaso da Kazari:** {data['vaso_kazari'].strip()}")
     if (data.get("note") or "").strip():
@@ -875,6 +919,10 @@ def update_vasi_preset(vid: str, payload: dict):
             target[fld] = str(body.get(fld) or "").strip()
     if not target.get("vaso_kazari"):
         target["vaso_kazari"] = target["nome"]
+    if not str(body.get("capacita") or "").strip():
+        target["capacita"] = capacita_testo(capacita_litri(
+            target.get("larghezza"), target.get("altezza"), target.get("profondita"),
+            target.get("forma"), target.get("tipologia")))
     _write_vasi_store(store)
     return {"ok": True, "preset": target, "presets": store["presets"]}
 
@@ -891,7 +939,10 @@ def delete_vasi_preset(vid: str):
 
 
 def _apply_vaso_preset_to_plant_file(path: Path, preset: dict) -> None:
-    raw = path.read_text(encoding="utf-8", errors="replace")
+    safe_write(path, _vaso_in_text(path.read_text(encoding="utf-8", errors="replace"), preset))
+
+
+def _vaso_in_text(raw: str, preset: dict) -> str:
     existing_storico: list[dict] = []
     sec_match = re.search(
         r"(?ms)^##\s+(?:\d+\.\s*)?(?:Coltivazione|In Vaso)\b[^\n]*\n(.*?)(?=^##\s+|\Z)",
@@ -917,7 +968,7 @@ def _apply_vaso_preset_to_plant_file(path: Path, preset: dict) -> None:
         updated = raw[:sec_match.start(1)] + new_body + "\n\n" + raw[sec_match.end(1):]
     else:
         updated = raw.rstrip() + "\n\n## Coltivazione\n" + new_body + "\n"
-    safe_write(path, updated)
+    return updated
 
 
 @app.post("/api/vasi-preset/{vid}/assign")
@@ -1772,6 +1823,52 @@ def get_style_image(style_id: str):
         except Exception:
             pass
     raise HTTPException(status_code=404, detail="Immagine stile non presente")
+
+
+@app.post("/api/operazioni/rinvaso")
+def rinvaso_multiplo(payload: dict):
+    """Rinvaso su più piante: intervento + substrato + vaso, ogni scheda scritta una sola volta."""
+    p = payload or {}
+    data_str = str(p.get("data") or "").strip()
+    if not re.fullmatch(r"20\d{2}-\d{2}-\d{2}", data_str):
+        raise HTTPException(400, "Data non valida: usa il formato AAAA-MM-GG")
+    ids = p.get("pianta_ids")
+    if not isinstance(ids, list) or not ids:
+        raise HTTPException(400, "Seleziona almeno una pianta")
+    sub_p = vaso_p = None
+    if p.get("substrato_id"):
+        sub_p = next((x for x in _read_substrati_store()["presets"] if x["id"] == p["substrato_id"]), None)
+        if not sub_p:
+            raise HTTPException(404, "Ricetta di substrato non trovata")
+    if p.get("vaso_id"):
+        vaso_p = next((x for x in _read_vasi_store()["presets"] if x["id"] == p["vaso_id"]), None)
+        if not vaso_p:
+            raise HTTPException(404, "Preset vaso non trovato")
+    parti = ["Rinvaso"]
+    if vaso_p:
+        parti.append(f"vaso: {vaso_p['nome']}")
+    if sub_p:
+        parti.append(f"substrato: {sub_p['nome']}")
+    note = str(p.get("note") or "").strip()
+    descr = " · ".join(parti[1:]) + (f" — {note}" if note and len(parti) > 1 else note)
+    files_map = _files()
+    fatti: list[str] = []
+    for raw in ids:
+        pid = str(raw).strip()
+        path = files_map.get(pid)
+        if not path:
+            continue
+        md = path.read_text(encoding="utf-8", errors="replace")
+        if sub_p:
+            md = _substrate_in_text(md, sub_p)
+        if vaso_p:
+            md = _vaso_in_text(md, vaso_p)
+        md = append_user_intervento_md(md, data_str, "Rinvaso (Uekae)", descr)
+        safe_write(path, md)
+        fatti.append(pid)
+    if not fatti:
+        raise HTTPException(404, "Nessuna scheda valida trovata tra quelle selezionate")
+    return {"ok": True, "updated_count": len(fatti), "updated_ids": fatti}
 
 
 @app.post("/api/interventi/batch")

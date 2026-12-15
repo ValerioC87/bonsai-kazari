@@ -126,6 +126,7 @@ const md = s => esc(s)
 const PALETTE = ["#c8a464", "#6e8b5e", "#8fa880", "#9c754c", "#5c6659", "#78968a", "#b07d6b"];
 
 const ICONS = {
+  grid: `<svg class="svg-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/></svg>`,
   tree: `<svg class="svg-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20v-7M12 14l-5-4M12 13l5-4M12 12V6M8 10c-2 0-3.5-1.5-3.5-3.2C4.5 5 6 3.5 8 3.5c1-1.3 2.5-2 4-2s3 .7 4 2c2 0 3.5 1.5 3.5 3.3 0 1.7-1.5 3.2-3.5 3.2M7 20h10"/></svg>`,
   calendar: `<svg class="svg-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>`,
   potatura: `<svg class="svg-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="M20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12"/></svg>`,
@@ -2027,6 +2028,30 @@ function renderSubstrateBarChart(secSubstrato, p) {
   </div>`;
 }
 
+
+const VASO_TIPOLOGIE = ["Meshpot", "Vaso da coltivazione", "Vaso bonsai", "Vaso da esposizione", "Ciotola", "Vasetto di plastica"];
+const VASO_MATERIALI = ["Plastica", "Grès", "Terracotta", "Ceramica smaltata", "Cemento", "Tessuto (grow bag)"];
+const VASO_FORME = ["Quadrato", "Rettangolare", "Ovale", "Rotondo", "Esagonale"];
+
+// Densità apparente indicativa (g/mL, asciutto): serve a stimare il peso della miscela
+const DENSITA_COMPONENTI = { akadama: 0.85, kanuma: 0.8, pomice: 0.6, lapillo: 1.0, kiryu: 0.75, zeolite: 0.9,
+  ghiaia: 1.4, sabbia: 1.5, perlite: 0.1, torba: 0.25, humus: 0.5, corteccia: 0.25, cocco: 0.2 };
+function litersFromCapacityText(txt) {
+  const m = String(txt || "").replace(",", ".").match(/(\d+(?:\.\d+)?)\s*(L|mL)/i);
+  if (!m) return null;
+  return /ml/i.test(m[2]) ? parseFloat(m[1]) / 1000 : parseFloat(m[1]);
+}
+function mixNeeds(preset, liters) {
+  const parts = (preset?.componenti || []).map(c => {
+    const key = Object.keys(DENSITA_COMPONENTI).find(k => String(c.name).toLowerCase().includes(k));
+    const dens = key ? DENSITA_COMPONENTI[key] : 0.8;
+    const l = liters * (c.pct / 100);
+    return { name: c.name, pct: c.pct, l, g: l * 1000 * dens };
+  });
+  return { parts, totalG: parts.reduce((a, x) => a + x.g, 0) };
+}
+const fmtNum = (n, d = 1) => String(Math.round(n * 10 ** d) / 10 ** d).replace(".", ",");
+const fmtGrams = g => g >= 1000 ? `${fmtNum(g / 1000, 2)} kg` : `${Math.round(g)} g`;
 
 const COLTIVAZIONE_OPTIONS = [
   "In Vaso",
@@ -4268,23 +4293,20 @@ $("#lb-del").onclick = async () => {
 let globalIntSubTab = "interventi"; // "interventi" | "substrati" | "vasi"
 let globalIntSelectedIds = new Set();
 let globalIntKazariFilter = "all";
+let globalOpMode = "intervento"; // "intervento" | "rinvaso"
 
 function buildGlobalInterventiTabsHtml() {
-  const isInt = globalIntSubTab === "interventi";
-  const isSub = globalIntSubTab === "substrati";
-  const isVasi = globalIntSubTab === "vasi";
+  const isArch = globalIntSubTab === "substrati" || globalIntSubTab === "vasi";
+  const tab = (key, active, ico, label) => `<button type="button" role="tab" class="detail-tab${active ? " is-active" : ""}" aria-selected="${active}" data-gint-tab="${key}">${ico}<span>${label}</span></button>`;
   return `
-    <div class="detail-tabs" role="tablist" aria-label="Strumenti: Interventi, Substrati e Vasi">
-      <button type="button" role="tab" class="detail-tab${isInt ? " is-active" : ""}" aria-selected="${isInt ? "true" : "false"}" data-gint-tab="interventi">
-        ${ICONS.calendar}<span>Interventi</span>
-      </button>
-      <button type="button" role="tab" class="detail-tab${isSub ? " is-active" : ""}" aria-selected="${isSub ? "true" : "false"}" data-gint-tab="substrati">
-        ${ICONS.potatura}<span>Substrati</span>
-      </button>
-      <button type="button" role="tab" class="detail-tab${isVasi ? " is-active" : ""}" aria-selected="${isVasi ? "true" : "false"}" data-gint-tab="vasi">
-        ${ICONS.grid}<span>Vasi</span>
-      </button>
-    </div>`;
+    <div class="detail-tabs" role="tablist" aria-label="Strumenti">
+      ${tab("interventi", !isArch, ICONS.calendar, "Operazioni di gruppo")}
+      ${tab("substrati", isArch, ICONS.grid, "Ricette e vasi")}
+    </div>
+    ${isArch ? `<div class="detail-tabs" role="tablist" aria-label="Archivio" style="margin-top:-6px">
+      ${tab("substrati", globalIntSubTab === "substrati", ICONS.potatura, "Ricette di substrato")}
+      ${tab("vasi", globalIntSubTab === "vasi", ICONS.grid, "Vasi e contenitori")}
+    </div>` : ""}`;
 }
 
 function bindGlobalInterventiTabs() {
@@ -4328,11 +4350,14 @@ async function renderGlobalInterventi() {
     `<optgroup label="${esc(g.group)}">${g.items.map(opt => `<option value="${esc(opt)}">${esc(opt)}</option>`).join("")}</optgroup>`
   ).join("");
 
+  const rinvaso = globalOpMode === "rinvaso";
+  const subPresets = rinvaso ? await loadSubstratiPresets(true) : [];
+  const vasoPresets = rinvaso ? await loadVasiPresets(true) : [];
   const qLow = (query || "").trim().toLowerCase();
   const kzObj = globalIntKazariFilter === "all"
     ? null
     : kazariStore.kazari.find(k => k.id === globalIntKazariFilter);
-  const kzSet = kzObj ? new Set(kzObj.pianta_ids || []) : null;
+  const kzSet = kzObj ? new Set(kzObj.piante_ids || []) : null;
 
   const filteredPlants = cache.filter(p => {
     if (kzSet && !kzSet.has(p.id)) return false;
@@ -4423,12 +4448,40 @@ async function renderGlobalInterventi() {
     <div class="detail-stack">
       <section class="card sec" id="global-interventi-sec">
         <div class="gal-head" style="margin-bottom:12px">
-          <h3 style="border:0;padding:0;margin:0;display:flex;align-items:center;gap:10px">${ICONS.calendar}<span>Diario Interventi Multi-Pianta</span></h3>
+          <h3 style="border:0;padding:0;margin:0;display:flex;align-items:center;gap:10px">${ICONS.calendar}<span>Operazioni di gruppo</span></h3>
           <span class="act-count" id="gint-selected-badge">${globalIntSelectedIds.size} selezionate</span>
         </div>
-        <p class="hint" style="margin:0 0 12px">Registra in un'unica operazione lo stesso intervento (es. sessione di filatura, rinvaso o trattamento) su più schede Markdown contemporaneamente.</p>
+        <div class="detail-tabs" role="tablist" aria-label="Tipo di operazione" style="margin-bottom:12px">
+          <button type="button" role="tab" class="detail-tab${rinvaso ? "" : " is-active"}" aria-selected="${!rinvaso}" data-op-mode="intervento"><span>Intervento</span></button>
+          <button type="button" role="tab" class="detail-tab${rinvaso ? " is-active" : ""}" aria-selected="${rinvaso}" data-op-mode="rinvaso"><span>Rinvaso completo</span></button>
+        </div>
+        <p class="hint" style="margin:0 0 12px">${rinvaso
+          ? "Scegli le piante qui sotto, poi vaso e ricetta: l'app aggiorna Coltivazione, Substrato e Interventi di ogni scheda in un solo passaggio. Lascia vuoto ciò che non cambia."
+          : "Registra in un'unica operazione lo stesso intervento (es. sessione di filatura o trattamento) su più schede."}</p>
 
         <form id="gint-add-form" class="int-form">
+          ${rinvaso ? `
+          <div class="int-row">
+            <label class="fld">Data
+              <input type="date" id="gint-date" value="${todayIso}" required>
+            </label>
+            <label class="fld">Vaso
+              <select id="gint-vaso" class="rel-val-inp">
+                <option value="">— Non cambia —</option>
+                ${vasoPresets.map(v => `<option value="${esc(v.id)}">${esc(v.nome)}${v.capacita ? ` (${esc(v.capacita)})` : ""}</option>`).join("")}
+              </select>
+            </label>
+            <label class="fld">Ricetta di substrato
+              <select id="gint-sub" class="rel-val-inp">
+                <option value="">— Non cambia —</option>
+                ${subPresets.map(x => `<option value="${esc(x.id)}">${esc(x.nome)}</option>`).join("")}
+              </select>
+            </label>
+          </div>
+          <label class="fld">Note (opzionale)
+            <input type="text" id="gint-desc" placeholder="es. Radici accorciate di un terzo, drenaggio rifatto">
+          </label>
+          <div class="hint" id="gint-fabbisogno" style="margin:4px 0 8px"></div>` : `
           <div class="int-row">
             <label class="fld">Data
               <input type="date" id="gint-date" value="${todayIso}" required>
@@ -4439,7 +4492,7 @@ async function renderGlobalInterventi() {
           </div>
           <label class="fld">Note / Descrizione
             <input type="text" id="gint-desc" placeholder="es. Filatura di impostazione rami primari con filo in rame ricotto 1,5 mm…">
-          </label>
+          </label>`}
 
           <div class="gint-picker-box">
             <div class="gint-picker-toolbar">
@@ -4457,7 +4510,7 @@ async function renderGlobalInterventi() {
           </div>
 
           <div class="actions" style="margin-top:6px">
-            <button type="submit" class="primary">${ICONS.plus}<span>Registra sulle piante selezionate</span></button>
+            <button type="submit" class="primary">${ICONS.plus}<span>${rinvaso ? "Applica il rinvaso alle selezionate" : "Registra sulle piante selezionate"}</span></button>
           </div>
         </form>
       </section>
@@ -4473,10 +4526,35 @@ async function renderGlobalInterventi() {
 
   bindGlobalInterventiTabs();
 
+  view.querySelectorAll("[data-op-mode]").forEach(btn => btn.addEventListener("click", () => {
+    globalOpMode = btn.dataset.opMode;
+    renderGlobalInterventi();
+  }));
+
+  const updateFabbisogno = () => {
+    const box = $("#gint-fabbisogno");
+    if (!box) return;
+    const n = globalIntSelectedIds.size;
+    const vaso = vasoPresets.find(v => v.id === $("#gint-vaso")?.value);
+    const ric = subPresets.find(x => x.id === $("#gint-sub")?.value);
+    const lit = litersFromCapacityText(vaso?.capacita);
+    if (!vaso || !lit) { box.textContent = vaso ? "Per questo vaso non c'è una capacità: inserisci le misure nell'archivio." : ""; return; }
+    let txt = `Capacità ${vaso.capacita} × ${n} ${n === 1 ? "pianta" : "piante"} = ${fmtNum(lit * n, 2)} L di miscela`;
+    if (ric) {
+      const m = mixNeeds(ric, lit * n);
+      txt += ` ≈ ${fmtGrams(m.totalG)} (stima a secco). ` + m.parts.map(p => `${p.name}: ${fmtNum(p.l, 2)} L / ${fmtGrams(p.g)}`).join(" · ");
+    }
+    box.textContent = txt;
+  };
+  $("#gint-vaso")?.addEventListener("change", updateFabbisogno);
+  $("#gint-sub")?.addEventListener("change", updateFabbisogno);
+
   const updateSelectedCount = () => {
     const b = $("#gint-selected-badge");
     if (b) b.textContent = `${globalIntSelectedIds.size} selezionate`;
+    updateFabbisogno();
   };
+  updateFabbisogno();
 
   view.querySelectorAll(".gint-plant-chk").forEach(chk => {
     chk.onchange = () => {
@@ -4515,6 +4593,29 @@ async function renderGlobalInterventi() {
       return;
     }
     const chosenDate = $("#gint-date").value;
+    if (rinvaso) {
+      const vId = $("#gint-vaso").value, sId = $("#gint-sub").value;
+      const v = vasoPresets.find(x => x.id === vId), r = subPresets.find(x => x.id === sId);
+      const nomi = ids.map(id => (cache.find(p => p.id === id) || {}).titolo || id);
+      const righe = [`Rinvaso del ${chosenDate} su ${ids.length} ${ids.length === 1 ? "pianta" : "piante"}:`,
+        ...nomi.slice(0, 8).map(x => "• " + x), ...(nomi.length > 8 ? [`… e altre ${nomi.length - 8}`] : []), "",
+        `Vaso: ${v ? v.nome : "invariato"}`, `Substrato: ${r ? r.nome : "invariato"}`, "",
+        "Verranno aggiornate le schede (copia di sicurezza in .backup). Confermi?"];
+      if (!window.confirm(righe.join("\n"))) return;
+      try {
+        const res = await api("/api/operazioni/rinvaso", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ pianta_ids: ids, data: chosenDate, vaso_id: vId, substrato_id: sId, note: $("#gint-desc").value }),
+        });
+        calCache = null;
+        await loadKazariAndPlants();
+        toast(`Rinvaso registrato su ${res.updated_count} ${res.updated_count === 1 ? "pianta" : "piante"}`, 3500);
+        await renderGlobalInterventi();
+      } catch (err) {
+        toast("Errore rinvaso: " + err.message, 5000);
+      }
+      return;
+    }
     const tipoVal = $("#gint-tipo").value;
     const descVal = $("#gint-desc").value;
     const fd = new FormData();
@@ -5097,7 +5198,7 @@ async function renderVasi() {
             : "Scegli un preset vaso dal menù in alto per visualizzarlo o modificarlo, oppure configura qui sotto un nuovo vaso e assegnalo alle piante selezionate."
         }</p>
 
-        <form id="vaso-preset-form" class="int-form">
+        <form id="vaso-archive-form" class="int-form">
           <div class="int-row">
             <label class="fld">Nome Preset Vaso
               <input type="text" id="vaso-preset-nome" value="${esc(activePreset?.nome || "")}" placeholder="es. Certré Treviso Ovale 16×6 cm" required>
@@ -5134,6 +5235,13 @@ async function renderVasi() {
             </label>
             <label class="fld">Profondità (P)
               <input type="text" id="vaso-preset-profondita" value="${esc(activePreset?.profondita || "")}" placeholder="es. 12 cm">
+            </label>
+          </div>
+
+          <div class="int-row" style="grid-template-columns:1fr">
+            <label class="fld">Capacità (calcolata dalle misure)
+              <input type="text" id="vaso-preset-capacita" value="${esc(activePreset?.capacita || "")}" readonly>
+              <small class="hint" id="vaso-cap-hint"></small>
             </label>
           </div>
 
@@ -5211,7 +5319,7 @@ async function renderVasi() {
   const updateVasoSelectedBadge = () => {
     const b = $("#vaso-selected-badge");
     if (b) b.textContent = `${vasoSelectedPlantIds.size} piante selezionate`;
-    const subBtn = view.querySelector("#vaso-preset-form button[type='submit'] span");
+    const subBtn = view.querySelector("#vaso-archive-form button[type='submit'] span");
     if (subBtn) {
       subBtn.textContent = `${activePreset ? "Aggiorna preset" : "Salva nuovo preset"}${vasoSelectedPlantIds.size ? ` e assegna (${vasoSelectedPlantIds.size})` : ""}`;
     }
@@ -5250,6 +5358,20 @@ async function renderVasi() {
     updateVasoSelectedBadge();
   });
 
+  const recalcVasoCapacity = () => {
+    const g = id => ($(id)?.value || "").trim();
+    const txt = computeVasoCapacityText(g("#vaso-preset-larghezza"), g("#vaso-preset-altezza"), g("#vaso-preset-profondita"), g("#vaso-preset-forma"), g("#vaso-preset-tipologia"));
+    const out = $("#vaso-preset-capacita"), hint = $("#vaso-cap-hint");
+    if (out) out.value = txt;
+    const lit = litersFromCapacityText(txt);
+    if (hint) hint.textContent = lit ? `Circa ${fmtGrams(lit * 800)} di miscela (densità media 0,8 g/mL, a secco)` : "Inserisci larghezza, altezza e profondità";
+  };
+  ["larghezza", "altezza", "profondita", "forma", "tipologia"].forEach(k => {
+    $(`#vaso-preset-${k}`)?.addEventListener("input", recalcVasoCapacity);
+    $(`#vaso-preset-${k}`)?.addEventListener("change", recalcVasoCapacity);
+  });
+  recalcVasoCapacity();
+
   const readVasoFormPayload = () => {
     const nome = ($("#vaso-preset-nome")?.value || "").trim();
     return {
@@ -5262,6 +5384,7 @@ async function renderVasi() {
       altezza: ($("#vaso-preset-altezza")?.value || "").trim(),
       profondita: ($("#vaso-preset-profondita")?.value || "").trim(),
       note: ($("#vaso-preset-note")?.value || "").trim(),
+      capacita: ($("#vaso-preset-capacita")?.value || "").trim(),
     };
   };
 
@@ -5339,7 +5462,7 @@ async function renderVasi() {
     }
   });
 
-  $("#vaso-preset-form")?.addEventListener("submit", async e => {
+  $("#vaso-archive-form")?.addEventListener("submit", async e => {
     e.preventDefault();
     const data = readVasoFormPayload();
     if (!data.nome) {

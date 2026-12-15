@@ -1,5 +1,13 @@
 # Novità
 
+## 2.16.0 (15/12/2026)
+- Strumenti riorganizzato in due tab: **Operazioni di gruppo** (selezioni le piante una volta sola) e **Ricette e vasi** (archivio).
+- Nuovo **Rinvaso completo**: data, vaso e ricetta applicati insieme a più piante, con riepilogo di conferma e aggiornamento di Coltivazione, Substrato e Interventi. Mostra quanti litri e grammi di miscela servono.
+- Vasi: campo **Capacità** calcolato in automatico dalle misure (scritto anche nella scheda); aggiunti i Meshpot quadrati 19×19×9 e 11×11×11 cm.
+- Corretto il tab Vasi, che non si apriva (elenchi di tipologie, materiali e forme mancanti) e il modulo che condivideva l'id con una finestra.
+- Corretto il filtro per Kazari, che svuotava l'elenco delle piante.
+- Corrette le icone mancanti nei tab.
+
 ## 2.15.0 (13/12/2026)
 - Aprire l'app non modifica più le schede.
 - Salvando Rilevazioni o Stile, le voci scritte a mano restano nel file; un target personalizzato non viene sostituito da quello standard.

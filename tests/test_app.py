@@ -123,6 +123,21 @@ class Dati(unittest.TestCase):
         originale.write_bytes(dati)
         self.assertEqual(self.quante(a), 2)
 
+    def test_rinvaso_completo(self):
+        a, b = self.crea("Acer", MODELLO), self.crea("Pinus", MODELLO)
+        vasi = self.c.get("/api/vasi-preset").json()["presets"]
+        mesh = next(v for v in vasi if v["larghezza"] == "19 cm")
+        self.assertEqual(mesh["capacita"], "2,86 L")
+        self.assertEqual(len([v for v in vasi if v["tipologia"] == "Meshpot"]), 2)
+        ric = self.c.get("/api/substrati").json()["presets"][0]
+        r = self.c.post("/api/operazioni/rinvaso", json={
+            "pianta_ids": [a, b], "data": "2026-12-15", "vaso_id": mesh["id"], "substrato_id": ric["id"]})
+        self.assertEqual(r.json()["updated_count"], 2, r.text)
+        md = main._files()[a].read_text(encoding="utf-8")
+        for atteso in ("Meshpot", "2,86 L", ric["nome"], "Rinvaso (Uekae)"):
+            self.assertIn(atteso, md)
+        self.assertEqual(md.count("Rinvaso (Uekae)"), 1)
+
     def test_ogni_scheda_letta_poche_volte(self):
         for i in range(20):
             self.crea(f"Specie{i} Prova{i}")
