@@ -1,5 +1,8 @@
 # Novità
 
+## 2.21.0 (16/12/2026)
+- **Nuovo tab «Coltivazione»** nella scheda della pianta, tra Specifiche e Interventi. Contiene, in quest'ordine, i riquadri **Coltivazione** (vaso) e **Substrato**, spostati dal tab Specifiche, che ora è più leggero (Classe, Misurazioni, Stile, altre sezioni). Modifica, salvataggio e calcoli restano invariati.
+
 ## 2.20.2 (16/12/2026)
 - **Substrato:** barre estese fino ai valori, così il riquadro non ha più vuoti a destra. Ogni componente è una fascia unica (nome, barra e valori % · L · g dentro lo stesso contenitore) e i numeri sono allineati esattamente alla linea della barra.
 - Rimossi il titolo «Ripartizione Miscela» e il «Totale: 100%» nei due angoli in alto del riquadro.

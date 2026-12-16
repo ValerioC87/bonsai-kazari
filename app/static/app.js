@@ -3357,10 +3357,14 @@ async function renderDetail(id) {
       ${classeCardHtml}
       ${misurazioniCardHtml}
       ${stileCardHtml}
-      ${substratoCardHtml}
-      ${coltivazioneCardHtml}
       ${otherSecsHtml}
       ${exportBarHtml}
+    </div>`;
+
+  const coltivazioneTabHtml = `
+    <div class="detail-stack">
+      ${coltivazioneCardHtml}
+      ${substratoCardHtml}
     </div>`;
 
   const protocolloHtml = (() => {
@@ -3390,6 +3394,9 @@ async function renderDetail(id) {
       <button type="button" role="tab" class="detail-tab${activeDetailTab === "specifiche" ? " is-active" : ""}" aria-selected="${activeDetailTab === "specifiche"}" data-tab="specifiche">
         ${ICONS.potatura}<span>Specifiche</span>
       </button>
+      <button type="button" role="tab" class="detail-tab${activeDetailTab === "coltivazione" ? " is-active" : ""}" aria-selected="${activeDetailTab === "coltivazione"}" data-tab="coltivazione">
+        ${ICONS.semina}<span>Coltivazione</span>
+      </button>
       <button type="button" role="tab" class="detail-tab${activeDetailTab === "interventi" ? " is-active" : ""}" aria-selected="${activeDetailTab === "interventi"}" data-tab="interventi">
         ${ICONS.calendar}<span>Interventi</span>
         <span class="tab-badge">${intCount}</span>
@@ -3402,6 +3409,7 @@ async function renderDetail(id) {
 
     <div class="detail-pane" data-pane="generale"${activeDetailTab === "generale" ? "" : " hidden"}>${generaleHtml}</div>
     <div class="detail-pane" data-pane="specifiche"${activeDetailTab === "specifiche" ? "" : " hidden"}>${specificheHtml}</div>
+    <div class="detail-pane" data-pane="coltivazione"${activeDetailTab === "coltivazione" ? "" : " hidden"}>${coltivazioneTabHtml}</div>
     <div class="detail-pane" data-pane="interventi"${activeDetailTab === "interventi" ? "" : " hidden"}>${interventiHtml}</div>
     <div class="detail-pane" data-pane="galleria"${activeDetailTab === "galleria" ? "" : " hidden"}>${galleriaHtml}</div>`;
 
