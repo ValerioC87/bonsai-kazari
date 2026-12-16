@@ -1,5 +1,10 @@
 # Novità
 
+## 2.19.0 (16/12/2026)
+- **Substrato, diagramma a barre:** se la pianta ha un vaso con capacità nota, ogni componente mostra percentuale, litri e peso a secco in grammi (es. «40% · 1,14 L · 915 g»). In fondo compare il **totale della miscela**, uguale ai litri del vaso scelto, con il peso complessivo.
+- Senza vaso (o con capacità non calcolabile) il diagramma resta com'era, solo con le percentuali.
+- I pesi sono stime a secco da densità indicative (akadama 0,85, pomice 0,6, lapillo 1,0 g/mL ecc.; componenti sconosciuti 0,8).
+
 ## 2.18.0 (16/12/2026)
 - **Vasi nella scheda:** i vasi scelti da Strumenti › Ricette e vasi › Vasi e contenitori (e il rinvaso di gruppo) ora compaiono nel riquadro *Coltivazione*. Prima venivano scritti in una sezione separata in fondo alla scheda; ora vengono scritti in «Informazioni Bonsai & Hardware» (o in «Coltivazione», se presente) senza toccare Categoria per Dimensione, Obiettivo di Stile, Supporti Strutturali. «Contenitore Attuale» si aggiorna con il nome del vaso.
 - Le schede che hanno già una sezione «Coltivazione» creata dall'app la mostrano nel riquadro.

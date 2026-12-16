@@ -2269,3 +2269,5 @@ body.is-mobile-device .sub-quick-preset-bar {
   gap: 8px;
   flex-wrap: wrap;
 }
+
+.sub-bar-total { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(128,128,128,.3); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }

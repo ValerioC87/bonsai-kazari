@@ -2445,7 +2445,7 @@ async function loadSubstratiPresets(force = false) {
   return substratiPresetsCache;
 }
 
-function buildSubstrateBarChartHtml(comps, title = "Ripartizione Miscela") {
+function buildSubstrateBarChartHtml(comps, title = "Ripartizione Miscela", vasoLitri = null) {
   const validComps = (comps || [])
     .map(c => ({
       name: String(c.name || c.nome || "").trim(),
@@ -2467,11 +2467,18 @@ function buildSubstrateBarChartHtml(comps, title = "Ripartizione Miscela") {
     "linear-gradient(180deg, #e5ca93 0%, #c39b56 52%, #856530 100%)",
   ];
 
+  // Con un vaso scelto: litri e peso a secco di ogni componente; il totale in litri = capacità del vaso
+  const conVaso = isPct && vasoLitri > 0;
+  const needs = conVaso ? mixNeeds({ componenti: validComps.map(c => ({ name: c.name, pct: (c.value / total) * 100 })) }, vasoLitri) : null;
+
   const rowsHtml = validComps.map((c, idx) => {
     const sharePct = isPct ? c.value : Math.round((c.value / total) * 1000) / 10;
     const barWidth = Math.max(5, Math.min(100, (c.value / maxVal) * 100));
     const barBg = logoBarStyles[idx % logoBarStyles.length];
-    const metricLabel = isPct
+    const nd = needs ? needs.parts[idx] : null;
+    const metricLabel = nd
+      ? `${String(c.value).replace(".", ",")}% · ${fmtNum(nd.l, 2)} L · ${fmtGrams(nd.g)}`
+      : isPct
       ? `${String(c.value).replace(".", ",")}%`
       : `${String(c.value).replace(".", ",")} ${c.unit} (${String(sharePct).replace(".", ",")}%)`;
     return `<div class="sub-bar-row">
@@ -2493,10 +2500,11 @@ function buildSubstrateBarChartHtml(comps, title = "Ripartizione Miscela") {
     <div class="sub-barchart-list">
       ${rowsHtml}
     </div>
+    ${needs ? `<div class="sub-bar-total"><span>Totale miscela (vaso ${fmtNum(vasoLitri, 2)} L)</span><span>100% · ${fmtNum(vasoLitri, 2)} L · ${fmtGrams(needs.totalG)} a secco</span></div>` : ""}
   </div>`;
 }
 
-function renderSubstratoCard(secSubstrato, p) {
+function renderSubstratoCard(secSubstrato, p, vasoLitri = null) {
   const comps = parseSubstrateComponentsFromSection(secSubstrato, p);
 
   const metaItems = [];
@@ -2530,7 +2538,7 @@ function renderSubstratoCard(secSubstrato, p) {
     metaItems.unshift({ key: "Miscela", value: p.substrato.ricetta, children: [] });
   }
 
-  const chartHtml = buildSubstrateBarChartHtml(comps, "Ripartizione Miscela");
+  const chartHtml = buildSubstrateBarChartHtml(comps, "Ripartizione Miscela", vasoLitri);
   const metaHtml = metaItems.length ? tree(metaItems, false) : "";
   const emptyMsg = (!metaHtml && !chartHtml)
     ? `<p class="empty" style="padding:10px 0">Nessuna informazione di substrato registrata.</p>`
@@ -3332,7 +3340,9 @@ async function renderDetail(id) {
     return tl === "stile" || tl.startsWith("stile ") || tl.includes("impostazione stilistica");
   }) || { title: "Stile", items: [] };
   const stileCardHtml = renderStileSectionCard(stileSecObj, p);
-  const substratoCardHtml = renderSubstratoCard(secSubstrato || { title: "Substrato", items: [] }, p);
+  const coltDati = extractColtivazioneData(secBonsaiHw, p);
+  const vasoLitri = (coltDati.modalita || "In Vaso") === "In Vaso" ? litersFromCapacityText(coltDati.capacita) : null;
+  const substratoCardHtml = renderSubstratoCard(secSubstrato || { title: "Substrato", items: [] }, p, vasoLitri);
   const coltivazioneCardHtml = renderColtivazioneCard(secBonsaiHw || { title: "Coltivazione", items: [] }, p);
 
   const otherSecsHtml = specificheOrdered
