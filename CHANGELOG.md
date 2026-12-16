@@ -1,5 +1,8 @@
 # Novità
 
+## 2.20.1 (16/12/2026)
+- **Substrato:** tolta la tabella separata. Il diagramma torna con nome sopra la barra (barre più corte rispetto alla 2.19.0) e, sulla stessa riga, tre colonne a fianco: percentuale, litri, grammi, senza ripetere il nome del componente. In fondo la riga del totale (litri del vaso e peso complessivo). Senza vaso resta solo la percentuale.
+
 ## 2.20.0 (16/12/2026)
 - **Substrato:** barre più corte e compatte (nome · barra · %), con sotto una **tabella** con componente, percentuale, litri e peso a secco. Con un vaso scelto la riga finale riporta il totale (litri del vaso e peso complessivo); senza vaso la tabella mostra solo le percentuali.
 - **Stile e classe facoltativi:** nella creazione di una nuova pianta ora l'opzione predefinita è «Da decidere» sia per lo stile sia per la classe (prima venivano forzati Moyogi e Shohin). La scheda riporta «[Da definire]», il titolo e il nome del file non includono stile/classe, e si potranno scegliere più avanti dalla matita ✎ delle card Stile e Classe (che permettono anche di tornare a «Da definire»).

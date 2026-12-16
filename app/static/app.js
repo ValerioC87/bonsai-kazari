@@ -2472,38 +2472,37 @@ function buildSubstrateBarChartHtml(comps, title = "Ripartizione Miscela", vasoL
   const needs = conVaso ? mixNeeds({ componenti: validComps.map(c => ({ name: c.name, pct: (c.value / total) * 100 })) }, vasoLitri) : null;
 
   const fmtPct = v => `${String(Math.round(v * 10) / 10).replace(".", ",")}%`;
+  const cols = needs ? 3 : 1;
   const rowsHtml = validComps.map((c, idx) => {
     const barWidth = Math.max(5, Math.min(100, (c.value / maxVal) * 100));
     const barBg = logoBarStyles[idx % logoBarStyles.length];
-    return `<div class="sub-bar-row">
-      <span class="sub-bar-name">${esc(c.name)}</span>
-      <div class="sub-bar-track">
-        <div class="sub-bar-fill-3d" style="width:${barWidth.toFixed(1)}%;background:${barBg}"></div>
-      </div>
-      <span class="sub-bar-pct">${fmtPct(isPct ? c.value : (c.value / total) * 100)}</span>
-    </div>`;
-  }).join("");
-
-  const tableRows = validComps.map((c, idx) => {
     const nd = needs ? needs.parts[idx] : null;
     const share = isPct ? c.value : (c.value / total) * 100;
-    return `<tr><td>${esc(c.name)}</td><td>${isPct ? fmtPct(share) : `${esc(String(c.value).replace(".", ","))} ${esc(c.unit)} (${fmtPct(share)})`}</td>${needs ? `<td>${fmtNum(nd.l, 2)} L</td><td>${fmtGrams(nd.g)}</td>` : ""}</tr>`;
+    const pctTxt = isPct ? fmtPct(share) : `${String(c.value).replace(".", ",")} ${c.unit} (${fmtPct(share)})`;
+    return `<div class="sub-bar-row sub-grid-row">
+      <div class="sub-bar-cell">
+        <span class="sub-bar-name">${esc(c.name)}</span>
+        <div class="sub-bar-track">
+          <div class="sub-bar-fill-3d" style="width:${barWidth.toFixed(1)}%;background:${barBg}"></div>
+        </div>
+      </div>
+      <span class="sub-num">${esc(pctTxt)}</span>
+      ${nd ? `<span class="sub-num">${fmtNum(nd.l, 2)} L</span><span class="sub-num">${fmtGrams(nd.g)}</span>` : ""}
+    </div>`;
   }).join("");
-  const tableHtml = `<table class="sub-table">
-      <thead><tr><th>Componente</th><th>${isPct ? "%" : "Quota"}</th>${needs ? "<th>Litri</th><th>Peso a secco</th>" : ""}</tr></thead>
-      <tbody>${tableRows}</tbody>
-      ${needs ? `<tfoot><tr><td>Totale (vaso ${fmtNum(vasoLitri, 2)} L)</td><td>100%</td><td>${fmtNum(vasoLitri, 2)} L</td><td>${fmtGrams(needs.totalG)}</td></tr></tfoot>` : ""}
-    </table>`;
+  const headHtml = needs ? `<div class="sub-grid-row sub-grid-head"><span></span><span class="sub-num">%</span><span class="sub-num">Litri</span><span class="sub-num">Grammi</span></div>` : "";
+  const totalHtml = needs ? `<div class="sub-grid-row sub-grid-total"><span>Totale (vaso ${fmtNum(vasoLitri, 2)} L)</span><span class="sub-num">100%</span><span class="sub-num">${fmtNum(vasoLitri, 2)} L</span><span class="sub-num">${fmtGrams(needs.totalG)}</span></div>` : "";
 
   return `<div class="sub-barchart-wrap" aria-label="Diagramma a barre composizione substrato">
     <div class="sub-barchart-head">
       <span class="sub-barchart-title">${esc(title)}</span>
       <span class="sub-barchart-sub">${isPct ? `Totale: ${String(Math.round(total * 10) / 10).replace(".", ",")}%` : `Somma parti: ${String(Math.round(total * 10) / 10).replace(".", ",")}`}</span>
     </div>
-    <div class="sub-barchart-list sub-barchart-compact">
+    <div class="sub-barchart-list sub-grid cols-${cols}">
+      ${headHtml}
       ${rowsHtml}
+      ${totalHtml}
     </div>
-    ${tableHtml}
   </div>`;
 }
 
