@@ -2500,6 +2500,60 @@ function buildSubstrateBarChartHtml(comps, title = "Ripartizione Miscela", vasoL
   </div>`;
 }
 
+// Grafico a linee N-P-K per mese (grammi), sfondo scuro e linee con leggero effetto neon
+function renderNpkChart(g) {
+  const W = 640, H = 270, L = 46, R = 16, T = 16, B = 34;
+  const serie = [
+    { k: "N", nome: "Azoto (N)", col: "#ffe94d" },
+    { k: "P", nome: "Fosforo (P₂O₅)", col: "#a970ff" },
+    { k: "K", nome: "Potassio (K₂O)", col: "#ff3df0" },
+  ];
+  const mesi = g.mesi || [];
+  const maxV = Math.max(1, ...serie.flatMap(x => g[x.k] || []));
+  const step = maxV <= 5 ? 1 : maxV <= 10 ? 2 : 5;
+  const top = Math.ceil(maxV / step) * step;
+  const X = i => L + (mesi.length > 1 ? i * (W - L - R) / (mesi.length - 1) : 0);
+  const Y = v => T + (1 - v / top) * (H - T - B);
+  let grid = "";
+  for (let v = 0; v <= top; v += step) {
+    grid += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#ffffff" stroke-opacity="${v === 0 ? .28 : .08}"/>
+      <text x="${L - 8}" y="${Y(v) + 4}" text-anchor="end" class="npk-ax">${v}</text>`;
+  }
+  const xl = mesi.map((m, i) => `<text x="${X(i)}" y="${H - 12}" text-anchor="middle" class="npk-ax">${esc(m)}</text>`).join("");
+  const lines = serie.map(x => {
+    const vals = g[x.k] || [];
+    const pts = vals.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(" ");
+    const dots = vals.map((v, i) => `<circle cx="${X(i).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="3.2" fill="#0b0d14" stroke="${x.col}" stroke-width="1.8"><title>${esc(x.nome)} · ${esc(mesi[i])}: ${fmtNum(v, 2)} g</title></circle>`).join("");
+    return `<g class="npk-line" style="color:${x.col}">
+      <polyline points="${pts}" fill="none" stroke="${x.col}" stroke-width="5" stroke-opacity=".28" stroke-linejoin="round" stroke-linecap="round" filter="url(#npk-glow)"/>
+      <polyline points="${pts}" fill="none" stroke="${x.col}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>${dots}</g>`;
+  }).join("");
+  const legend = serie.map(x => `<span class="npk-leg"><i style="background:${x.col};box-shadow:0 0 8px ${x.col}"></i>${esc(x.nome)}</span>`).join("");
+  return `<div class="npk-wrap">
+    <div class="npk-legend">${legend}</div>
+    <svg viewBox="0 0 ${W} ${H}" class="npk-svg" role="img" aria-label="Apporto mensile di azoto, fosforo e potassio in grammi">
+      <defs><filter id="npk-glow" x="-10%" y="-20%" width="120%" height="140%"><feGaussianBlur stdDeviation="3.5"/></filter></defs>
+      ${grid}${xl}
+      <text x="${L - 8}" y="${T - 4}" text-anchor="end" class="npk-ax">g</text>
+      ${lines}
+    </svg>
+  </div>`;
+}
+
+function renderProtocolloNutrizionaleCard(p) {
+  const pr = p.protocollo;
+  if (!pr) return "";
+  const chart = pr.grafico
+    ? renderNpkChart(pr.grafico)
+    : `<p class="hint">Nessun prontuario ChemTL con protocolli per gruppo trovato${pr.file ? ` (${esc(pr.file)})` : ""}: impossibile costruire il grafico.</p>`;
+  return `<section class="card sec protocollo-nutr-card">
+    <div class="sec-head-row"><h3>Protocollo Nutrizionale</h3></div>
+    <div class="tax-flow-item" style="margin-bottom:8px"><span class="tax-k">Gruppo Botanico</span><span class="tax-v">${esc(pr.gruppo_label)}</span></div>
+    ${chart}
+    <p class="hint" style="margin:8px 0 0">Profilo dal prontuario${pr.file ? ` ${esc(pr.file)}` : ""} · assegnato per: ${esc(pr.motivo)}${pr.crescita_indisturbata ? " · crescita indisturbata (interventi da saltare esclusi)" : ""}. Grammi di elemento al mese (N, P₂O₅, K₂O): concimi liquidi per tanica da 6 L, granulari per vaso. Per cambiare gruppo modifica la voce <code>Gruppo Botanico</code> in Tassonomia.</p>
+  </section>`;
+}
+
 function renderSubstratoCard(secSubstrato, p, vasoLitri = null) {
   const comps = parseSubstrateComponentsFromSection(secSubstrato, p);
 
@@ -3158,9 +3212,10 @@ function extractTaxonomyFields(secTassonomia, p, categoriaBotanica = "") {
   };
 }
 
-function renderTaxonomyListUniform(secTassonomia, categoriaBotanica = "") {
+function renderTaxonomyListUniform(secTassonomia, categoriaBotanica = "", gruppoNutrizionale = "") {
   const items = Array.isArray(secTassonomia?.items) ? secTassonomia.items : [];
   let hasCategoryNode = false;
+  let hasGruppoNode = false;
 
   const renderFlatNodes = (nodes) => {
     let out = "";
@@ -3170,6 +3225,7 @@ function renderTaxonomyListUniform(secTassonomia, categoriaBotanica = "") {
       if (rawKey.includes("categoria") || rawKey.includes("tipologia")) {
         hasCategoryNode = true;
       }
+      if (rawKey.includes("gruppo botanico")) hasGruppoNode = true;
 
       const k = n.key ? md(n.key) : "";
       const v = n.key ? md(n.value) : md(n.text);
@@ -3193,6 +3249,13 @@ function renderTaxonomyListUniform(secTassonomia, categoriaBotanica = "") {
       <span class="tax-k">Categoria</span>
       <span class="tax-v">${esc(categoriaBotanica)}</span>
     </div>` + inner;
+  }
+
+  if (gruppoNutrizionale && !hasGruppoNode) {
+    inner += `<div class="tax-flow-item">
+      <span class="tax-k">Gruppo Botanico</span>
+      <span class="tax-v">${esc(gruppoNutrizionale)}</span>
+    </div>`;
   }
 
   if (!inner) return "";
@@ -3220,7 +3283,7 @@ async function renderDetail(id) {
   const intCount = Array.isArray(p.interventi_utente) ? p.interventi_utente.length : 0;
   const { stileLbl, classeLbl, categoriaBotanica } = extractIdentityBadges(p, secTassonomia);
 
-  const mergedTaxHtml = renderTaxonomyListUniform(secTassonomia, categoriaBotanica);
+  const mergedTaxHtml = renderTaxonomyListUniform(secTassonomia, categoriaBotanica, p?.protocollo?.gruppo_label || "");
 
   const galCount = Array.isArray(current.gal?.foto) ? current.gal.foto.length : 0;
 
@@ -3365,6 +3428,7 @@ async function renderDetail(id) {
     <div class="detail-stack">
       ${coltivazioneCardHtml}
       ${substratoCardHtml}
+      ${renderProtocolloNutrizionaleCard(p)}
     </div>`;
 
   const protocolloHtml = (() => {
@@ -3373,7 +3437,7 @@ async function renderDetail(id) {
     const righe = (pr.prossimi || []).map(x =>
       `<li><span class="mini-date">${esc(x.data)}</span> ${x.salta ? "<s>" : ""}<b>${esc(x.titolo)}</b>${x.dettaglio ? ` — ${esc(x.dettaglio)}` : ""}${x.salta ? "</s> (da saltare: crescita indisturbata)" : ""}</li>`
     ).join("");
-    return `<section class="card sec"><h3>Protocollo nutrizionale: ${esc(pr.gruppo_label)}</h3>
+    return `<section class="card sec"><h3>Prossimi interventi · protocollo ${esc(pr.gruppo_label)}</h3>
       <p class="hint" style="margin:0 0 8px">Gruppo scelto in base a: ${esc(pr.motivo)}${pr.crescita_indisturbata ? " · esemplare in crescita indisturbata (niente OrtoFast, un solo richiamo di 30-10-10)" : ""}. Per cambiarlo aggiungi in Tassonomia la voce <code>Gruppo Botanico</code> (Conifere, Latifoglie o Acidofile).</p>
       ${righe ? `<ul class="tree">${righe}</ul>` : `<p class="hint">Nessun intervento futuro nel prontuario${pr.file ? ` (${esc(pr.file)})` : ""}.</p>`}</section>`;
   })();

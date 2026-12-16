@@ -40,9 +40,11 @@ from .parser import (
     GRUPPI,
     assegna_protocollo,
     conserva_voci,
+    profilo_nutrizionale,
     titolo_sezione_coltivazione,
     crescita_indisturbata,
     gruppo_botanico,
+    _find_value,
     is_protocollo_per_gruppo,
     parse_protocollo_gruppi,
     parse_markdown,
@@ -59,7 +61,7 @@ MAX_FOTO = 30_000_000
 MAX_FOTO_PER_RICHIESTA = 40
 
 PIANTE_DIR.mkdir(parents=True, exist_ok=True)
-app = FastAPI(title="Bonsai Kazari", version="2.21.0")
+app = FastAPI(title="Bonsai Kazari", version="2.22.0")
 SCRITTURE = asyncio.Lock()
 
 
@@ -1477,8 +1479,10 @@ def _protocollo_pianta(plant: dict, all_records: list[dict]) -> dict | None:
            "crescita_indisturbata": crescita_indisturbata(plant), "prossimi": []}
     if md and is_protocollo_per_gruppo(md):
         oggi = datetime.now().date().isoformat()
-        eventi = [e for e in assegna_protocollo(parse_protocollo_gruppi(md), all_records)
-                  if e["gruppo"] == gruppo and e["data"] >= oggi]
+        tutti = [e for e in assegna_protocollo(parse_protocollo_gruppi(md), all_records) if e["gruppo"] == gruppo]
+        miei = [e | {"salta": bool(next((p for p in e["piante"] if p["id"] == plant["id"]), {}).get("salta"))} for e in tutti]
+        out["grafico"] = profilo_nutrizionale(miei, md)
+        eventi = [e for e in tutti if e["data"] >= oggi]
         for e in eventi[:4]:
             mia = next((p for p in e["piante"] if p["id"] == plant["id"]), {})
             out["prossimi"].append({k: e[k] for k in ("data", "titolo", "dettaglio")} | {"salta": bool(mia.get("salta"))})
@@ -1735,6 +1739,35 @@ async def foto_singola(pid: str, foto: UploadFile = File(...), modificati: str |
 # --------------------------------------------------------------------------
 # Aggiunta pianta
 # --------------------------------------------------------------------------
+def _con_gruppo_botanico(md: str, parsed: dict) -> str:
+    """In fase di creazione assegna il protocollo nutrizionale: scrive 'Gruppo Botanico' in Tassonomia se manca."""
+    sezioni = parsed.get("sezioni") or []
+    if _find_value(sezioni, "gruppo botanico"):
+        return md
+    tass = next((s["title"] for s in sezioni
+                 if any(k in (s.get("title") or "").lower() for k in ("tassonom", "botanich"))), None)
+    if not tass:
+        return md
+    gruppo, _ = gruppo_botanico(parsed)
+    righe = md.replace("\r\n", "\n").split("\n")
+    inizio = None
+    for i, riga in enumerate(righe):
+        if re.match(r"^##\s+", riga) and not riga.startswith("###"):
+            if inizio is not None:
+                fine = i
+                break
+            if re.sub(r"^\d+\s*[.)]\s*", "", riga[2:].strip()) == tass:
+                inizio = i
+    else:
+        fine = len(righe)
+        if inizio is None:
+            return md
+    while fine > inizio + 1 and not righe[fine - 1].strip():
+        fine -= 1
+    righe.insert(fine, f"- **Gruppo Botanico:** {GRUPPI[gruppo]}")
+    return "\n".join(righe)
+
+
 @app.post("/api/piante", status_code=201)
 async def aggiungi(
     file: UploadFile | None = File(None),
@@ -1764,6 +1797,7 @@ async def aggiungi(
             422,
             "Markdown non valido: serve un titolo '# ...' e almeno una sezione '## ...'",
         )
+    md = _con_gruppo_botanico(md, parsed)
 
     if nome_file and nome_file.strip():
         stem = nome_file.strip()

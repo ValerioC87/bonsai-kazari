@@ -856,6 +856,64 @@ def assegna_protocollo(events: list[dict], piante_records: list[dict]) -> list[d
     return events
 
 
+NPK_PREDEFINITI = {"ortofast": (20, 10, 10), "ortoslow": (12, 12, 17), "ortofruit": (5, 6, 14)}
+MESI_PROTOCOLLO = ["Mar", "Apr", "Mag", "Giu", "Lug", "Ago", "Set", "Ott", "Nov"]
+
+
+def _num_it(txt: str) -> float | None:
+    m = re.search(r"\d+(?:,\d+)?(?:\.\d+)?", txt or "")
+    return float(m.group(0).replace(",", ".")) if m else None
+
+
+def catalogo_npk(md: str) -> dict[str, tuple[float, float, float]]:
+    """NPK dei concimi granulari dal catalogo prodotti (es. 'Bionee *OrtoFast* (20-10-10)')."""
+    out = dict(NPK_PREDEFINITI)
+    for m in re.finditer(r"\*(Orto\w+)\*\s*\((\d+)-(\d+)-(\d+)\)", md or ""):
+        out[m.group(1).lower()] = (float(m.group(2)), float(m.group(3)), float(m.group(4)))
+    return out
+
+
+def _dose_grammi(inside: str) -> float | None:
+    """Grammi di prodotto di un intervento: granulare = g/vaso (centro dell'intervallo), liquido = dose per tanica da 6 L."""
+    parti = _split_top(inside)
+    if "/vaso" in inside.lower():
+        r = re.search(r"(\d+(?:,\d+)?)\s*[–-]\s*(\d+(?:,\d+)?)", parti[0])
+        if r:
+            return (float(r.group(1).replace(",", ".")) + float(r.group(2).replace(",", "."))) / 2
+        return _num_it(parti[0])
+    if len(parti) >= 2 and re.search(r"\bg\b", parti[1]) and "ml" not in parti[1].lower():
+        return _num_it(parti[1])
+    return None
+
+
+def profilo_nutrizionale(events: list[dict], catalogo_md: str = "") -> dict:
+    """Grammi di N, P2O5, K2O al mese (marzo-novembre) dagli interventi del protocollo, esclusi quelli da saltare."""
+    npk = catalogo_npk(catalogo_md)
+    tot = {k: [0.0] * len(MESI_PROTOCOLLO) for k in "NPK"}
+    for ev in events:
+        if ev.get("salta"):
+            continue
+        mese = int(ev["data"][5:7]) - 3
+        if not 0 <= mese < len(MESI_PROTOCOLLO):
+            continue
+        for comp in _split_top(ev.get("prodotti", ""), "+"):
+            m = re.match(r"^(.*?)\s*\((.*)\)\s*$", comp.strip())
+            if not m:
+                continue
+            nome, inside = m.group(1), m.group(2)
+            r = re.search(r"(\d+)-(\d+)-(\d+)", nome)
+            if r:
+                valori = tuple(float(x) for x in r.groups())
+            else:
+                valori = next((v for k, v in npk.items() if k in nome.lower()), None)
+            g = _dose_grammi(inside)
+            if not valori or not g:
+                continue
+            for chiave, pct in zip("NPK", valori):
+                tot[chiave][mese] += g * pct / 100
+    return {"mesi": MESI_PROTOCOLLO, **{k: [round(v, 2) for v in vals] for k, vals in tot.items()}}
+
+
 def _split_md_row(line: str) -> list[str]:
     parts = [c.strip() for c in line.strip().strip("|").split("|")]
     return [strip_md(p) for p in parts]

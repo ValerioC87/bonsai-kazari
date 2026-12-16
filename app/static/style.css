@@ -2290,3 +2290,11 @@ body.is-mobile-device .sub-quick-preset-bar {
 .sub-grid-head { font-size: 11px; font-weight: 600; opacity: .7; }
 .sub-grid-total { margin-top: 2px; padding-top: 8px; border-top: 1px solid rgba(128,128,128,.35); font-size: 12px; font-weight: 700; }
 .sub-grid-total .sub-num { opacity: 1; }
+
+.npk-wrap { background: radial-gradient(120% 140% at 50% 0%, #141a26 0%, #080a10 70%); border: 1px solid rgba(169,112,255,.18); border-radius: 12px; padding: 10px 10px 4px; }
+.npk-legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; margin: 2px 4px 6px; color: #d9d9e3; }
+.npk-leg { display: inline-flex; align-items: center; gap: 6px; }
+.npk-leg i { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
+.npk-svg { width: 100%; height: auto; display: block; }
+.npk-ax { fill: #9aa0b4; font-size: 11px; font-variant-numeric: tabular-nums; }
+.npk-line polyline { vector-effect: non-scaling-stroke; }

@@ -1,5 +1,12 @@
 # Novità
 
+## 2.22.0 (16/12/2026)
+- **Nuovo riquadro «Protocollo Nutrizionale»** nel tab Coltivazione (dopo Substrato): gruppo botanico (Conifere, Latifoglie, Acidofile) e **grafico a linee** mese per mese (marzo-novembre, grammi sull'asse verticale) con Azoto (giallo), Fosforo (viola), Potassio (fucsia), su sfondo scuro con leggero effetto neon. Passando sui punti si vede il valore.
+- **Valori dal ChemTL:** il grafico somma gli interventi del gruppo nel prontuario più recente. NPK dai nomi dei concimi liquidi (es. 30-10-10) e dal catalogo dei granulari (OrtoFast 20-10-10, OrtoSlow 12-12-17, OrtoFruit 5-6-14). Fosforo e potassio sono espressi come P₂O₅ e K₂O (come in etichetta). Liquidi: dose per tanica da 6 L; granulari: grammi per vaso (centro dell'intervallo). Per le piante in crescita indisturbata gli interventi da saltare sono esclusi.
+- **Assegnazione alla creazione:** quando si crea una scheda, se manca, viene scritta in Tassonomia la voce `Gruppo Botanico`, scelta da: Kanuma nel substrato, genere acidofilo, divisione/genere delle conifere, altrimenti Latifoglie. Le schede esistenti non vengono modificate.
+- **Tab Generale:** il Gruppo Botanico compare tra le informazioni botaniche (anche per le schede che non hanno ancora la voce).
+- Il riquadro del tab Interventi è stato rinominato «Prossimi interventi · protocollo …».
+
 ## 2.21.0 (16/12/2026)
 - **Nuovo tab «Coltivazione»** nella scheda della pianta, tra Specifiche e Interventi. Contiene, in quest'ordine, i riquadri **Coltivazione** (vaso) e **Substrato**, spostati dal tab Specifiche, che ora è più leggero (Classe, Misurazioni, Stile, altre sezioni). Modifica, salvataggio e calcoli restano invariati.
 

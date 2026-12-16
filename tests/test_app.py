@@ -167,6 +167,19 @@ class Dati(unittest.TestCase):
         det = self.c.get(f"/api/piante/{pino}").json()["protocollo"]
         self.assertEqual(det["gruppo"], "conifere")
 
+    def test_gruppo_assegnato_in_creazione_e_grafico(self):
+        (main.PIANTE_DIR / "ChemTL_v1.1.md").write_text((ROOT / "tests" / "dati" / "ChemTL_v1.1.md").read_text(encoding="utf-8"), encoding="utf-8")
+        pino = self.crea("Pinus Nigra", "# Pinus Nigra\n\n## 1. Tassonomia\n- **Specie:** Pinus nigra\n- **Divisione:** Pinophyta\n\n## 2. Altro\n- **X:** y\n")
+        acero = self.crea("Acer", MODELLO)
+        md = main._files()[pino].read_text(encoding="utf-8")
+        self.assertIn("- **Gruppo Botanico:** Conifere", md)
+        self.assertLess(md.index("Gruppo Botanico"), md.index("## 2. Altro"))
+        self.assertIn("- **Gruppo Botanico:** Latifoglie", main._files()[acero].read_text(encoding="utf-8"))
+        g = self.c.get(f"/api/piante/{pino}").json()["protocollo"]["grafico"]
+        self.assertEqual(len(g["mesi"]), 9)
+        self.assertEqual(g["N"][4], 0)  # luglio: pausa minerale per le conifere
+        self.assertGreater(g["N"][1], 0)
+
     def test_ogni_scheda_letta_poche_volte(self):
         for i in range(20):
             self.crea(f"Specie{i} Prova{i}")
