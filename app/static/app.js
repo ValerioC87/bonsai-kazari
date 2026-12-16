@@ -2471,36 +2471,39 @@ function buildSubstrateBarChartHtml(comps, title = "Ripartizione Miscela", vasoL
   const conVaso = isPct && vasoLitri > 0;
   const needs = conVaso ? mixNeeds({ componenti: validComps.map(c => ({ name: c.name, pct: (c.value / total) * 100 })) }, vasoLitri) : null;
 
+  const fmtPct = v => `${String(Math.round(v * 10) / 10).replace(".", ",")}%`;
   const rowsHtml = validComps.map((c, idx) => {
-    const sharePct = isPct ? c.value : Math.round((c.value / total) * 1000) / 10;
     const barWidth = Math.max(5, Math.min(100, (c.value / maxVal) * 100));
     const barBg = logoBarStyles[idx % logoBarStyles.length];
-    const nd = needs ? needs.parts[idx] : null;
-    const metricLabel = nd
-      ? `${String(c.value).replace(".", ",")}% · ${fmtNum(nd.l, 2)} L · ${fmtGrams(nd.g)}`
-      : isPct
-      ? `${String(c.value).replace(".", ",")}%`
-      : `${String(c.value).replace(".", ",")} ${c.unit} (${String(sharePct).replace(".", ",")}%)`;
     return `<div class="sub-bar-row">
-      <div class="sub-bar-meta">
-        <span class="sub-bar-name">${esc(c.name)}</span>
-        <span class="sub-bar-val">${esc(metricLabel)}</span>
-      </div>
+      <span class="sub-bar-name">${esc(c.name)}</span>
       <div class="sub-bar-track">
         <div class="sub-bar-fill-3d" style="width:${barWidth.toFixed(1)}%;background:${barBg}"></div>
       </div>
+      <span class="sub-bar-pct">${fmtPct(isPct ? c.value : (c.value / total) * 100)}</span>
     </div>`;
   }).join("");
+
+  const tableRows = validComps.map((c, idx) => {
+    const nd = needs ? needs.parts[idx] : null;
+    const share = isPct ? c.value : (c.value / total) * 100;
+    return `<tr><td>${esc(c.name)}</td><td>${isPct ? fmtPct(share) : `${esc(String(c.value).replace(".", ","))} ${esc(c.unit)} (${fmtPct(share)})`}</td>${needs ? `<td>${fmtNum(nd.l, 2)} L</td><td>${fmtGrams(nd.g)}</td>` : ""}</tr>`;
+  }).join("");
+  const tableHtml = `<table class="sub-table">
+      <thead><tr><th>Componente</th><th>${isPct ? "%" : "Quota"}</th>${needs ? "<th>Litri</th><th>Peso a secco</th>" : ""}</tr></thead>
+      <tbody>${tableRows}</tbody>
+      ${needs ? `<tfoot><tr><td>Totale (vaso ${fmtNum(vasoLitri, 2)} L)</td><td>100%</td><td>${fmtNum(vasoLitri, 2)} L</td><td>${fmtGrams(needs.totalG)}</td></tr></tfoot>` : ""}
+    </table>`;
 
   return `<div class="sub-barchart-wrap" aria-label="Diagramma a barre composizione substrato">
     <div class="sub-barchart-head">
       <span class="sub-barchart-title">${esc(title)}</span>
       <span class="sub-barchart-sub">${isPct ? `Totale: ${String(Math.round(total * 10) / 10).replace(".", ",")}%` : `Somma parti: ${String(Math.round(total * 10) / 10).replace(".", ",")}`}</span>
     </div>
-    <div class="sub-barchart-list">
+    <div class="sub-barchart-list sub-barchart-compact">
       ${rowsHtml}
     </div>
-    ${needs ? `<div class="sub-bar-total"><span>Totale miscela (vaso ${fmtNum(vasoLitri, 2)} L)</span><span>100% · ${fmtNum(vasoLitri, 2)} L · ${fmtGrams(needs.totalG)} a secco</span></div>` : ""}
+    ${tableHtml}
   </div>`;
 }
 
@@ -5942,10 +5945,10 @@ function buildWizardMarkdown() {
   const famiglia = ($("#w-famiglia")?.value || "").trim();
   const genere = ($("#w-genere")?.value || "").trim();
   const catBotanica = ($("#w-cat-botanica")?.value || "").trim();
-  const stile = ($("#w-stile")?.value || "Moyogi").trim();
+  const stile = ($("#w-stile")?.value || "").trim() || "[Da definire]";
   const provenienza = ($("#w-provenienza")?.value || "").trim();
 
-  const classe = ($("#w-classe")?.value || "Shohin").trim();
+  const classe = ($("#w-classe")?.value || "").trim() || "[Da definire]";
   const dataRil = ($("#w-data-ril")?.value || "").trim() || getTodayIsoDate();
   const altezzaTot = ($("#w-altezza")?.value || "").trim() || "[Da rilevare]";
   const altezzaTronco = ($("#w-altezza-tronco")?.value || "").trim() || "[Da rilevare]";
@@ -5973,7 +5976,7 @@ function buildWizardMarkdown() {
   ];
 
   return [
-    `# ${titolo} — ${stile} / ${classe}`,
+    `# ${[titolo, [stile, classe].filter(x => x !== "[Da definire]").join(" / ")].filter(Boolean).join(" — ")}`,
     "",
     "## 1. Tassonomia",
     ...taxLines,
@@ -6081,10 +6084,10 @@ $("#form").onsubmit = async e => {
     fd.append("testo", buildWizardMarkdown());
     if (!$("#f-nome").value.trim()) {
       const yearNow = new Date().getFullYear();
-      const cl = ($("#w-classe")?.value || "Shohin").replace(/[^a-zA-Z0-9]+/g, "_");
-      const st = ($("#w-stile")?.value || "Moyogi").replace(/[^a-zA-Z0-9]+/g, "_");
+      const cl = ($("#w-classe")?.value || "").replace(/[^a-zA-Z0-9]+/g, "_");
+      const st = ($("#w-stile")?.value || "").replace(/[^a-zA-Z0-9]+/g, "_");
       const es = titolo.normalize("NFKD").replace(/[^\x00-\x7F]/g, "").replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_+|_+$/g, "");
-      fd.append("nome_file", `${yearNow}_${cl}_${st}_${es || "Essenza"}`);
+      fd.append("nome_file", [yearNow, cl, st, es || "Essenza"].filter(Boolean).join("_"));
     }
   } else if (mode === "file") {
     const f = $("#f-file").files[0];

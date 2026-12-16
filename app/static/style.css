@@ -2271,3 +2271,13 @@ body.is-mobile-device .sub-quick-preset-bar {
 }
 
 .sub-bar-total { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(128,128,128,.3); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.sub-barchart-compact { max-width: 360px; gap: 4px; }
+.sub-barchart-compact .sub-bar-row { display: grid; grid-template-columns: 110px 1fr 42px; align-items: center; gap: 8px; font-size: 12px; }
+.sub-barchart-compact .sub-bar-track { height: 6px; }
+.sub-bar-pct { text-align: right; font-variant-numeric: tabular-nums; opacity: .85; }
+.sub-table { width: 100%; margin-top: 12px; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+.sub-table th, .sub-table td { padding: 4px 6px; text-align: right; border-bottom: 1px solid rgba(128,128,128,.25); }
+.sub-table th:first-child, .sub-table td:first-child { text-align: left; }
+.sub-table th { font-weight: 600; opacity: .8; }
+.sub-table tfoot td { font-weight: 700; border-bottom: 0; border-top: 2px solid rgba(128,128,128,.4); }
