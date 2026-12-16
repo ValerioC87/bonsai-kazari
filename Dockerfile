@@ -1,4 +1,5 @@
-FROM python:3.12-slim
+ARG BASE=mirror.gcr.io/library/python:3.12-slim
+FROM ${BASE}
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
