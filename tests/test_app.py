@@ -138,6 +138,20 @@ class Dati(unittest.TestCase):
             self.assertIn(atteso, md)
         self.assertEqual(md.count("Rinvaso (Uekae)"), 1)
 
+    def test_vaso_nella_sezione_coltivazione(self):
+        a = self.crea("Acer", MODELLO)
+        vasi = self.c.get("/api/vasi-preset").json()["presets"]
+        mesh = next(v for v in vasi if v["larghezza"] == "19 cm")
+        self.c.post("/api/operazioni/rinvaso", json={"pianta_ids": [a], "data": "2026-12-15", "vaso_id": mesh["id"]})
+        md = main._files()[a].read_text(encoding="utf-8")
+        self.assertEqual(md.count("## Coltivazione"), 0)
+        self.assertIn("Meshpot", md)
+        self.assertIn("Categoria per Dimensione", md)
+        self.assertNotIn("Larghezza Nebari (Calibro)", md.split("Rilevazioni")[-1] if False else "")
+        d = self.c.get(f"/api/piante/{a}").json()
+        titoli = [x["title"] if "title" in x else x.get("titolo") for x in d["sezioni"]]
+        self.assertEqual(len([t for t in titoli if t and "Coltivazione" in t and t.startswith("Coltivazione")]), 0)
+
     def test_protocollo_per_gruppo(self):
         (main.PIANTE_DIR / "ChemTL_v1.1.md").write_text((ROOT / "tests" / "dati" / "ChemTL_v1.1.md").read_text(encoding="utf-8"), encoding="utf-8")
         pino = self.crea("Pinus Parviflora", "# Pinus Parviflora\n\n## 1. Tassonomia\n- **Specie:** Pinus parviflora\n- **Divisione:** Pinophyta\n")

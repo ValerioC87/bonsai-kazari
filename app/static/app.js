@@ -2214,8 +2214,29 @@ function extractClasseFromSection(secRilevazioni, p) {
   };
 }
 
+// Diametro minimo del tronco per rientrare nella classe: estremo inferiore del "Target Calibro Tronco"
+// (corrisponde all'altezza minima della classe divisa per 6, rapporto ~1:6)
+function troncoMinimoCm(preset) {
+  const m = String(preset?.tronco || "").replace(",", ".").match(/Ø\s*(\d+(?:\.\d+)?)/);
+  return m ? parseFloat(m[1]) : null;
+}
+
+function troncoMinimoTesto(preset, larghezzaTroncoMisurata) {
+  const min = troncoMinimoCm(preset);
+  if (!min) return "[Seleziona una classe con la matita ✎]";
+  let txt = `≥ ${fmtNum(min, 1)} cm (${fmtNum(min * 10, 0)} mm)`;
+  const misurato = parseDimensionCm(larghezzaTroncoMisurata);
+  if (misurato) {
+    txt += misurato >= min
+      ? ` · misurato ${fmtNum(misurato, 2)} cm ✓ requisito raggiunto`
+      : ` · misurato ${fmtNum(misurato, 2)} cm: mancano ${fmtNum(min - misurato, 2)} cm`;
+  }
+  return txt;
+}
+
 function renderClasseCard(secRilevazioni, p) {
   const { preset, selectedId, classeLabel } = extractClasseFromSection(secRilevazioni, p);
+  const misuraTronco = extractMisurazioniData(secRilevazioni, p).larghezzaTronco;
   const cleanClassOnly = (preset ? preset.taglia : classeLabel).replace(/\s*\([^)]*\)/g, "").trim();
   const hasValidClass = Boolean(preset || (cleanClassOnly && !/^\[da definire\]$/i.test(cleanClassOnly)));
 
@@ -2230,11 +2251,13 @@ function renderClasseCard(secRilevazioni, p) {
     ? [
         { key: "Target Altezza Finale", value: preset.altezza, children: [] },
         { key: "Target Calibro Tronco", value: preset.tronco, children: [] },
+        { key: "Larghezza Tronco (Calibro) minima", value: troncoMinimoTesto(preset, misuraTronco), children: [] },
         { key: "Larghezza Nebari", value: preset.nebari, children: [] },
       ]
     : [
         { key: "Target Altezza Finale", value: "[Seleziona una classe con la matita ✎]", children: [] },
         { key: "Target Calibro Tronco", value: "[Seleziona una classe con la matita ✎]", children: [] },
+        { key: "Larghezza Tronco (Calibro) minima", value: "[Seleziona una classe con la matita ✎]", children: [] },
         { key: "Larghezza Nebari", value: "[Seleziona una classe con la matita ✎]", children: [] },
       ];
 
@@ -2263,7 +2286,6 @@ function renderMisurazioniCard(secRilevazioni, p) {
     { key: "Altezza Tronco", value: m.altezzaTronco || "[Da rilevare]", children: [] },
     { key: "Ingombro Orizzontale", value: m.ingombroOrizzontale || "[Da rilevare]", children: [] },
     { key: "Larghezza Tronco (Calibro)", value: m.larghezzaTronco || "[Da rilevare]", children: [] },
-    { key: "Larghezza Nebari (Calibro)", value: m.larghezzaNebari || "[Da rilevare]", children: [] },
     { key: ageInfo.label, value: ageInfo.value, children: [] },
     { key: "Note Anatomiche", value: m.noteAnatomiche || "[Da rilevare]", children: [] },
   ];
@@ -2332,14 +2354,6 @@ function renderMisurazioniCard(secRilevazioni, p) {
             </div>
             <div class="rel-field-val-wrap">
               <input type="text" id="mis-tronco-cal-inp" class="rel-val-inp" value="${esc(m.larghezzaTronco)}" placeholder="es. Ø 24 mm a 2 cm dal colletto">
-            </div>
-          </div>
-          <div class="rel-field-row">
-            <div class="rel-field-label-wrap">
-              <label class="rel-key-lbl" for="mis-nebari-cal-inp">Larghezza Nebari (Calibro)</label>
-            </div>
-            <div class="rel-field-val-wrap">
-              <input type="text" id="mis-nebari-cal-inp" class="rel-val-inp" value="${esc(m.larghezzaNebari)}" placeholder="es. Ø 42 mm estensione radicale">
             </div>
           </div>
           <div class="rel-field-row">
@@ -2992,6 +3006,11 @@ function classifyPlantSections(sections) {
   let secBonsaiHw = null;
   let secNoteFisio = null;
   const extraSpecifiche = [];
+  // se la scheda ha una sezione "Coltivazione" (scritta dall'app) ha la precedenza su "Informazioni Bonsai & Hardware"
+  const preferredColt = sections.find(s => {
+    const t = s.title.toLowerCase().trim();
+    return t.includes("coltivazion") && !/tassonom|botanich|rilevazion|target|dimension|classe|misurazion|substrato|interventi/.test(t) && !(t === "stile" || t.startsWith("stile "));
+  }) || null;
 
   for (const s of sections) {
     const t = s.title.toLowerCase().trim();
@@ -3006,7 +3025,7 @@ function classifyPlantSections(sections) {
       secStile = s;
     } else if (!secSubstrato && (t.includes("substrato") || t.includes("composizione miscela"))) {
       secSubstrato = s;
-    } else if (!secBonsaiHw && (t.includes("coltivazion") || t.includes("bonsai") || t.includes("hardware") || t.includes("vaso"))) {
+    } else if (!secBonsaiHw && (preferredColt ? s === preferredColt : (t.includes("coltivazion") || t.includes("bonsai") || t.includes("hardware") || t.includes("vaso")))) {
       secBonsaiHw = s;
     } else if (!secNoteFisio && (t.includes("fisiolog") || t.includes("nutrizion") || t.includes("eccezion") || t.includes("note"))) {
       secNoteFisio = s;
@@ -3502,7 +3521,6 @@ async function renderDetail(id) {
         `  - **Altezza Tronco:** ${mData.altezzaTronco || "[Da rilevare]"}`,
         `  - **Ingombro Orizzontale:** ${mData.ingombroOrizzontale || "[Da rilevare]"}`,
         `  - **Larghezza Tronco (Calibro):** ${mData.larghezzaTronco || "[Da rilevare]"}`,
-        `  - **Larghezza Nebari (Calibro):** ${mData.larghezzaNebari || "[Da rilevare]"}`,
         preservedAgeLine,
         `  - **Note Anatomiche:** ${mData.noteAnatomiche || "[Da rilevare]"}`,
         ...(histLines.length ? ["  - **Storico Misurazioni:**", ...histLines] : []),
@@ -3948,7 +3966,6 @@ async function renderDetail(id) {
         prevM.altezzaTronco ? `Alt. tronco: ${prevM.altezzaTronco}` : "",
         prevM.ingombroOrizzontale ? `Ingombro: ${prevM.ingombroOrizzontale}` : "",
         prevM.larghezzaTronco ? `Tronco: ${prevM.larghezzaTronco}` : "",
-        prevM.larghezzaNebari ? `Nebari: ${prevM.larghezzaNebari}` : "",
         prevM.noteAnatomiche ? `Note: ${prevM.noteAnatomiche}` : "",
       ].filter(Boolean);
 
@@ -3968,7 +3985,6 @@ async function renderDetail(id) {
       const newAltTro = ($("#mis-alt-tronco-inp")?.value || "").trim() || "[Da rilevare]";
       const newIng = ($("#mis-ingombro-inp")?.value || "").trim() || "[Da rilevare]";
       const newTroCal = ($("#mis-tronco-cal-inp")?.value || "").trim() || "[Da rilevare]";
-      const newNebCal = ($("#mis-nebari-cal-inp")?.value || "").trim() || "[Da rilevare]";
       const newEtaCerta = ($("#mis-eta-certa-inp")?.value || "").trim();
       const newNote = ($("#mis-note-inp")?.value || "").trim().replace(/\s*\n+\s*/g, " ") || "[Da rilevare]";
 
@@ -3993,7 +4009,6 @@ async function renderDetail(id) {
         `  - **Altezza Tronco:** ${newAltTro}`,
         `  - **Ingombro Orizzontale:** ${newIng}`,
         `  - **Larghezza Tronco (Calibro):** ${newTroCal}`,
-        `  - **Larghezza Nebari (Calibro):** ${newNebCal}`,
         ageLineMis,
         `  - **Note Anatomiche:** ${newNote}`,
         ...(histLines.length ? ["  - **Storico Misurazioni:**", ...histLines] : []),
@@ -5926,7 +5941,6 @@ function buildWizardMarkdown() {
   const altezzaTronco = ($("#w-altezza-tronco")?.value || "").trim() || "[Da rilevare]";
   const ingombro = ($("#w-ingombro")?.value || "").trim() || "[Da rilevare]";
   const tronco = ($("#w-tronco")?.value || "").trim() || "[Da rilevare]";
-  const nebari = ($("#w-nebari")?.value || "").trim() || "[Da rilevare]";
   const note = ($("#w-note")?.value || "").trim().replace(/\s*\n+\s*/g, " ") || "[Da rilevare]";
 
   const etaCertaInput = ($("#w-eta-certa")?.value || "").trim();
@@ -5964,7 +5978,6 @@ function buildWizardMarkdown() {
     `  - **Altezza Tronco:** ${altezzaTronco}`,
     `  - **Ingombro Orizzontale:** ${ingombro}`,
     `  - **Larghezza Tronco (Calibro):** ${tronco}`,
-    `  - **Larghezza Nebari (Calibro):** ${nebari}`,
     ageLine,
     `  - **Note Anatomiche:** ${note}`,
     "",

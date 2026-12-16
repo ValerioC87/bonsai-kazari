@@ -1,5 +1,11 @@
 # Novità
 
+## 2.18.0 (16/12/2026)
+- **Vasi nella scheda:** i vasi scelti da Strumenti › Ricette e vasi › Vasi e contenitori (e il rinvaso di gruppo) ora compaiono nel riquadro *Coltivazione*. Prima venivano scritti in una sezione separata in fondo alla scheda; ora vengono scritti in «Informazioni Bonsai & Hardware» (o in «Coltivazione», se presente) senza toccare Categoria per Dimensione, Obiettivo di Stile, Supporti Strutturali. «Contenitore Attuale» si aggiorna con il nome del vaso.
+- Le schede che hanno già una sezione «Coltivazione» creata dall'app la mostrano nel riquadro.
+- **Misurazioni:** rimosso il parametro *Larghezza Nebari (Calibro)* (scheda, modulo di modifica, creazione nuova pianta). Il valore già scritto in vecchie schede viene eliminato al prossimo salvataggio della sezione (restano le copie in `.backup`).
+- **Classe:** nuova riga *Larghezza Tronco (Calibro) minima*, calcolata dalla classe scelta (es. Shohin ≥ 2,5 cm = 25 mm), con confronto con il diametro misurato (raggiunto / mancano X cm). Si aggiorna da sola cambiando classe.
+
 ## 2.17.0 (15/12/2026)
 - Il calendario legge il nuovo prontuario **ChemTL v1.1** con i tre protocolli per gruppo botanico (Conifere, Latifoglie, Acidofile): ogni sabato mostra l'intervento di ciascun gruppo e le piante a cui si applica. Il vecchio formato continua a funzionare.
 - Gruppo di ogni pianta: dalla voce `Gruppo Botanico` nella scheda se presente; altrimenti Kanuma nel substrato = Acidofile, divisione o genere delle conifere = Conifere, il resto = Latifoglie.

@@ -1351,12 +1351,33 @@ def _is_rilevazioni_section_title(title: str) -> bool:
     return any(k in t for k in ("rilevazion", "target", "dimension"))
 
 
+COLT_CHIAVI = ("modalità coltivazione", "modalita coltivazione", "tipologia", "materiale", "forma", "dimensioni",
+               "larghezza", "altezza", "profondità", "profondita", "capacità", "capacita", "vaso da kazari",
+               "vaso kazari", "vaso definitivo", "storico", "contenitore attuale")
+
+
+def _is_sezione_coltivazione(title: str) -> bool:
+    t = (title or "").lower().strip()
+    if any(k in t for k in ("tassonom", "botanich", "rilevazion", "target", "dimension", "classe", "misurazion",
+                            "substrato", "composizione miscela", "interventi")) or _is_stile_section_title(t):
+        return False
+    return _is_coltivazione_section_title(t)
+
+
+def titolo_sezione_coltivazione(sections: list[dict]) -> str | None:
+    """Sezione dei vasi: preferisce quella chiamata 'Coltivazione', altrimenti la prima tra Bonsai/Hardware/Vaso."""
+    cand = [s["title"] for s in sections if _is_sezione_coltivazione(s.get("title", ""))]
+    return next((t for t in cand if "coltivazion" in t.lower()), cand[0] if cand else None)
+
+
 def conserva_voci(old_md: str, section_title: str, new_body: str) -> str:
     """Riporta nel nuovo testo le voci della vecchia sezione che il modulo di modifica non conosce."""
     if _is_rilevazioni_section_title(section_title):
         stesso, noti = _is_rilevazioni_section_title, _REL_CHIAVI + _REL_GRUPPI
     elif _is_stile_section_title(section_title):
         stesso, noti = _is_stile_section_title, ("stile", "descrizione", "altezza rami", "trunk chop")
+    elif _is_sezione_coltivazione(section_title):
+        stesso, noti = _is_sezione_coltivazione, COLT_CHIAVI
     else:
         return new_body
     sec = next((s for s in parse_markdown(old_md)["sezioni"] if stesso(s.get("title", ""))), None)
@@ -1369,6 +1390,8 @@ def conserva_voci(old_md: str, section_title: str, new_body: str) -> str:
         out = []
         for n in nodes:
             k = (n.get("key") or "").strip().lower()
+            if stesso is _is_sezione_coltivazione and k.startswith("storico"):
+                continue  # lo storico vasi viene riscritto per intero
             gruppo = k in _REL_GRUPPI and not n.get("value")
             gestita = k in presenti or (k.startswith(noti) and not k.startswith("altezza totale dal"))
             testo = (n.get("text") or "").replace("**", "").strip()
@@ -1555,6 +1578,8 @@ def _leftover(nodes: list[dict], usati: list[str]) -> list[dict]:
     for n in nodes or []:
         k = (n.get("key") or "").strip().lower()
         v = _clean_val_or_empty(n.get("value"))
+        if k.startswith("larghezza nebari (calibro)"):
+            continue  # parametro rimosso dalle Misurazioni
         figli = _leftover(n.get("children") or [], usati)
         if k in _REL_GRUPPI and not v:
             out.extend(figli)
@@ -1622,9 +1647,6 @@ def normalize_rilevazioni_section_items(sections: list[dict], categoria: str | N
                     elif k_low.startswith("larghezza tronco") or k_low.startswith("calibro tronco") or k_low.startswith("calibro base"):
                         if not _clean_val_or_empty(vals_by_key.get("larghezza tronco (calibro)")):
                             vals_by_key["larghezza tronco (calibro)"] = _clean_val_or_empty(v_raw)
-                    elif k_low.startswith("larghezza nebari") or k_low.startswith("largezza nebari"):
-                        if not _clean_val_or_empty(vals_by_key.get("larghezza nebari (calibro)")):
-                            vals_by_key["larghezza nebari (calibro)"] = _clean_val_or_empty(v_raw)
                     elif k_low.startswith("data rilevazione") or k_low == "data inserimento":
                         if not _clean_val_or_empty(vals_by_key.get("data rilevazione")):
                             vals_by_key["data rilevazione"] = _clean_val_or_empty(v_raw)
@@ -1688,7 +1710,6 @@ def normalize_rilevazioni_section_items(sections: list[dict], categoria: str | N
             {"key": "Altezza Tronco", "value": vals_by_key.get("altezza tronco") or "[Da rilevare]", "children": []},
             {"key": "Ingombro Orizzontale", "value": vals_by_key.get("ingombro orizzontale") or "[Da rilevare]", "children": []},
             {"key": "Larghezza Tronco (Calibro)", "value": vals_by_key.get("larghezza tronco (calibro)") or "[Da rilevare]", "children": []},
-            {"key": "Larghezza Nebari (Calibro)", "value": vals_by_key.get("larghezza nebari (calibro)") or "[Da rilevare]", "children": []},
             *(
                 [{"key": "Età Certa", "value": vals_by_key["età certa"], "children": []}]
                 if vals_by_key.get("età certa")

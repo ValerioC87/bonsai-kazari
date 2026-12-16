@@ -40,6 +40,7 @@ from .parser import (
     GRUPPI,
     assegna_protocollo,
     conserva_voci,
+    titolo_sezione_coltivazione,
     crescita_indisturbata,
     gruppo_botanico,
     is_protocollo_per_gruppo,
@@ -58,7 +59,7 @@ MAX_FOTO = 30_000_000
 MAX_FOTO_PER_RICHIESTA = 40
 
 PIANTE_DIR.mkdir(parents=True, exist_ok=True)
-app = FastAPI(title="Bonsai Kazari", version="2.17.0")
+app = FastAPI(title="Bonsai Kazari", version="2.18.0")
 SCRITTURE = asyncio.Lock()
 
 
@@ -959,14 +960,27 @@ def _apply_vaso_preset_to_plant_file(path: Path, preset: dict) -> None:
     safe_write(path, _vaso_in_text(path.read_text(encoding="utf-8", errors="replace"), preset))
 
 
+def _corpo_sezione(raw: str, titolo: str) -> str:
+    righe = raw.replace("\r\n", "\n").split("\n")
+    inizio = None
+    for i, riga in enumerate(righe):
+        m = re.match(r"^##\s+(.+?)\s*$", riga)
+        if m and not riga.startswith("###"):
+            if inizio is not None:
+                return "\n".join(righe[inizio:i])
+            if re.sub(r"^\d+\s*[.)]\s*", "", m.group(1)).strip() == titolo:
+                inizio = i + 1
+    return "\n".join(righe[inizio:]) if inizio is not None else ""
+
+
 def _vaso_in_text(raw: str, preset: dict) -> str:
+    """Scrive il vaso nella sezione Coltivazione della scheda (o in Bonsai & Hardware), conservando le altre voci."""
     existing_storico: list[dict] = []
-    sec_match = re.search(
-        r"(?ms)^##\s+(?:\d+\.\s*)?(?:Coltivazione|In Vaso)\b[^\n]*\n(.*?)(?=^##\s+|\Z)",
-        raw,
-    )
-    if sec_match:
-        sec_body = sec_match.group(1)
+    titolo = titolo_sezione_coltivazione(parse_markdown(raw)["sezioni"])
+    sec_match = None
+    if titolo:
+        sec_body = _corpo_sezione(raw, titolo)
+        sec_match = True
         hist_m = re.search(r"(?ms)-\s*\*\*Storico Vasi / Contenitori:\*\*\s*\n((?:\s+-\s+.*\n?)*)", sec_body)
         if hist_m:
             for ln in hist_m.group(1).splitlines():
@@ -982,7 +996,9 @@ def _vaso_in_text(raw: str, preset: dict) -> str:
 
     new_body = _build_coltivazione_vaso_md("In Vaso", preset, existing_storico)
     if sec_match:
-        updated = raw[:sec_match.start(1)] + new_body + "\n\n" + raw[sec_match.end(1):]
+        if re.search(r"(?im)^\s*[-*]\s*\*\*Contenitore Attuale:\*\*", sec_body):
+            new_body += f"\n- **Contenitore Attuale:** {preset['nome']}"
+        updated = update_section_md(raw, titolo, conserva_voci(raw, titolo, new_body))
     else:
         updated = raw.rstrip() + "\n\n## Coltivazione\n" + new_body + "\n"
     return updated
