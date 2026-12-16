@@ -2272,12 +2272,21 @@ body.is-mobile-device .sub-quick-preset-bar {
 
 .sub-bar-total { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(128,128,128,.3); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
 
-.sub-grid { gap: 8px; }
-.sub-grid-row { display: grid; grid-template-columns: minmax(0, 220px) 70px; justify-content: start; align-items: center; gap: 10px; }
-.sub-grid.cols-3 .sub-grid-row { grid-template-columns: minmax(0, 220px) 52px 62px 70px; }
-.sub-bar-cell { display: flex; flex-direction: column; gap: 4px; }
-.sub-bar-cell .sub-bar-name { font-size: 12px; }
-.sub-num { text-align: right; font-size: 12px; font-variant-numeric: tabular-nums; opacity: .9; }
+.sub-grid { gap: 6px; }
+/* riga unica: nome sopra, barra e valori sulla stessa linea, tutto dentro la stessa fascia */
+.sub-grid .sub-bar-row.sub-grid-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) 70px; grid-template-rows: auto auto;
+  column-gap: 14px; row-gap: 5px; align-items: center;
+  padding: 8px 14px; border-radius: 10px;
+  background: rgba(255, 255, 255, 0.035); border: 1px solid rgba(200, 164, 100, 0.12);
+}
+.sub-grid.cols-3 .sub-bar-row.sub-grid-row { grid-template-columns: minmax(0, 1fr) 52px 62px 70px; }
+.sub-grid .sub-bar-row .sub-bar-name { grid-column: 1; grid-row: 1; font-size: 12px; }
+.sub-grid .sub-bar-row .sub-bar-track { grid-column: 1; grid-row: 2; height: 7px; }
+.sub-grid .sub-bar-row .sub-num { grid-row: 2; line-height: 1; align-self: center; }
+.sub-num { text-align: right; font-size: 12px; font-variant-numeric: tabular-nums; opacity: .92; }
+.sub-grid-head, .sub-grid-total { display: grid; grid-template-columns: minmax(0, 1fr) 70px; column-gap: 14px; padding: 0 14px; align-items: center; }
+.sub-grid.cols-3 .sub-grid-head, .sub-grid.cols-3 .sub-grid-total { grid-template-columns: minmax(0, 1fr) 52px 62px 70px; }
 .sub-grid-head { font-size: 11px; font-weight: 600; opacity: .7; }
 .sub-grid-total { margin-top: 2px; padding-top: 8px; border-top: 1px solid rgba(128,128,128,.35); font-size: 12px; font-weight: 700; }
 .sub-grid-total .sub-num { opacity: 1; }

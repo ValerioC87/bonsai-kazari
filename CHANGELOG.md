@@ -1,5 +1,9 @@
 # Novità
 
+## 2.20.2 (16/12/2026)
+- **Substrato:** barre estese fino ai valori, così il riquadro non ha più vuoti a destra. Ogni componente è una fascia unica (nome, barra e valori % · L · g dentro lo stesso contenitore) e i numeri sono allineati esattamente alla linea della barra.
+- Rimossi il titolo «Ripartizione Miscela» e il «Totale: 100%» nei due angoli in alto del riquadro.
+
 ## 2.20.1 (16/12/2026)
 - **Substrato:** tolta la tabella separata. Il diagramma torna con nome sopra la barra (barre più corte rispetto alla 2.19.0) e, sulla stessa riga, tre colonne a fianco: percentuale, litri, grammi, senza ripetere il nome del componente. In fondo la riga del totale (litri del vaso e peso complessivo). Senza vaso resta solo la percentuale.
 

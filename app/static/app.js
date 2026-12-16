@@ -2480,11 +2480,9 @@ function buildSubstrateBarChartHtml(comps, title = "Ripartizione Miscela", vasoL
     const share = isPct ? c.value : (c.value / total) * 100;
     const pctTxt = isPct ? fmtPct(share) : `${String(c.value).replace(".", ",")} ${c.unit} (${fmtPct(share)})`;
     return `<div class="sub-bar-row sub-grid-row">
-      <div class="sub-bar-cell">
-        <span class="sub-bar-name">${esc(c.name)}</span>
-        <div class="sub-bar-track">
-          <div class="sub-bar-fill-3d" style="width:${barWidth.toFixed(1)}%;background:${barBg}"></div>
-        </div>
+      <span class="sub-bar-name">${esc(c.name)}</span>
+      <div class="sub-bar-track">
+        <div class="sub-bar-fill-3d" style="width:${barWidth.toFixed(1)}%;background:${barBg}"></div>
       </div>
       <span class="sub-num">${esc(pctTxt)}</span>
       ${nd ? `<span class="sub-num">${fmtNum(nd.l, 2)} L</span><span class="sub-num">${fmtGrams(nd.g)}</span>` : ""}
@@ -2494,10 +2492,6 @@ function buildSubstrateBarChartHtml(comps, title = "Ripartizione Miscela", vasoL
   const totalHtml = needs ? `<div class="sub-grid-row sub-grid-total"><span>Totale (vaso ${fmtNum(vasoLitri, 2)} L)</span><span class="sub-num">100%</span><span class="sub-num">${fmtNum(vasoLitri, 2)} L</span><span class="sub-num">${fmtGrams(needs.totalG)}</span></div>` : "";
 
   return `<div class="sub-barchart-wrap" aria-label="Diagramma a barre composizione substrato">
-    <div class="sub-barchart-head">
-      <span class="sub-barchart-title">${esc(title)}</span>
-      <span class="sub-barchart-sub">${isPct ? `Totale: ${String(Math.round(total * 10) / 10).replace(".", ",")}%` : `Somma parti: ${String(Math.round(total * 10) / 10).replace(".", ",")}`}</span>
-    </div>
     <div class="sub-barchart-list sub-grid cols-${cols}">
       ${headHtml}
       ${rowsHtml}
