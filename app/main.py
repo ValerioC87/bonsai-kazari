@@ -61,7 +61,7 @@ MAX_FOTO = 30_000_000
 MAX_FOTO_PER_RICHIESTA = 40
 
 PIANTE_DIR.mkdir(parents=True, exist_ok=True)
-app = FastAPI(title="Bonsai Kazari", version="2.24.1")
+app = FastAPI(title="Bonsai Kazari", version="2.24.2")
 SCRITTURE = asyncio.Lock()
 
 

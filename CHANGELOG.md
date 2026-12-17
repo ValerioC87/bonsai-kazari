@@ -1,5 +1,12 @@
 # Novità
 
+## 2.24.2 (17/12/2026)
+Verifica di tutti i riquadri modificabili (apertura del modulo e coerenza tra vista e campi).
+- **Corretto – Substrato:** il pulsante ✎ non apriva nessun modulo (mancava il codice). Ora si apre il modulo con nome miscela e componenti (aggiungi/rimuovi, carica preset salvato, salva). Le note della miscela vengono conservate; la scheda si aggiorna subito con litri e grammi.
+- **Corretto – Sezioni generiche** (es. Note fisiologiche e altre sezioni non standard): anche il loro ✎ non faceva nulla. Ora apre l'editor del testo della sezione, con Annulla e Salva.
+- **Procedura guidata:** tolti i campi «Altezza rami principali» e «Trunk chop» aggiunti nella 2.23.0: nella scheda sono valori calcolati dallo stile e sovrascrivevano quanto inserito.
+- Verificati e coerenti: Tassonomia (conserva anche il Gruppo Botanico), Classe (selettore nell'intestazione; cambiando classe si aggiornano target, larghezza tronco minima e nebari), Misurazioni, Stile, Coltivazione.
+
 ## 2.24.1 (17/12/2026)
 - **Disegno del Meshpot rifatto** sul modello del cesto quadrato in plastica nera: pareti rastremate verso il fondo, bordo piatto sporgente attorno all'apertura, fessure verticali con nervatura centrale, fascia piena in alto e in basso, interno visibile con il substrato. Numero di fessure in proporzione alle dimensioni; prospettiva meno schiacciata anche per gli altri vasi.
 

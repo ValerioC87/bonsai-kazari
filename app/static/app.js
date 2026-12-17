@@ -3775,6 +3775,91 @@ async function renderDetail(id) {
     };
   }
 
+  // ---- Sezioni generiche: modifica del Markdown della sezione ----
+  document.querySelectorAll(".generic-spec-card").forEach(card => {
+    const btn = card.querySelector(".btn-edit-generic-sec");
+    const view = card.querySelector(".generic-sec-view");
+    const form = card.querySelector(".generic-sec-form");
+    if (!btn || !view || !form) return;
+    const toggle = open => { form.hidden = !open; view.hidden = open; };
+    btn.onclick = () => { toggle(form.hidden); if (!form.hidden) form.querySelector("textarea")?.focus(); };
+    card.querySelector(".btn-generic-cancel")?.addEventListener("click", () => toggle(false));
+    form.onsubmit = async ev => {
+      ev.preventDefault();
+      const body = form.querySelector(".generic-sec-ta").value;
+      try {
+        await api(`/api/piante/${current.id}/sezione`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sezione_titolo: card.dataset.secTitle, markdown_sezione: body }),
+        });
+        toast(`${card.dataset.secTitle}: salvato`);
+        await renderDetail(current.id);
+      } catch (err) {
+        toast("Errore salvataggio sezione: " + err.message, 5000);
+      }
+    };
+  });
+
+  // ---- Substrato: modulo di modifica ----
+  const btnEditSub = $("#btn-edit-substrato");
+  const subForm = $("#substrato-edit-form");
+  const subView = $("#substrato-view-mode");
+  if (btnEditSub && subForm && subView) {
+    const subToggle = open => { subForm.hidden = !open; subView.hidden = open; };
+    const subRowHtml = (nome = "", pct = "") => `<div class="sub-edit-row">
+      <input type="text" class="rel-val-inp sub-comp-name" value="${esc(nome)}" placeholder="Componente (es. Akadama)">
+      <input type="number" min="0" max="100" step="1" class="rel-val-inp sub-comp-pct" value="${esc(String(pct))}" placeholder="%">
+      <button type="button" class="tool danger sub-comp-del" title="Rimuovi">×</button>
+    </div>`;
+    btnEditSub.onclick = () => { subToggle(subForm.hidden); if (!subForm.hidden) $("#sub-ricetta-inp")?.focus(); };
+    $("#btn-sub-cancel")?.addEventListener("click", () => subToggle(false));
+    $("#btn-sub-add-comp")?.addEventListener("click", () => $("#sub-comp-list").insertAdjacentHTML("beforeend", subRowHtml()));
+    $("#sub-comp-list")?.addEventListener("click", ev => {
+      const b = ev.target.closest(".sub-comp-del");
+      if (b) b.closest(".sub-edit-row")?.remove();
+    });
+    $("#btn-sub-apply-quick-preset")?.addEventListener("click", () => {
+      const pr = (substratiPresetsCache || []).find(x => x.id === $("#sub-quick-preset-select")?.value);
+      if (!pr) { toast("Seleziona un preset"); return; }
+      $("#sub-ricetta-inp").value = pr.nome;
+      $("#sub-comp-list").innerHTML = (pr.componenti || []).map(c => subRowHtml(c.name, c.pct)).join("");
+      subForm.dataset.note = pr.note || "";
+    });
+    subForm.onsubmit = async ev => {
+      ev.preventDefault();
+      const nome = ($("#sub-ricetta-inp")?.value || "").trim();
+      const comps = [...subForm.querySelectorAll(".sub-edit-row")].map(r => ({
+        name: r.querySelector(".sub-comp-name").value.trim(),
+        pct: parseFloat(r.querySelector(".sub-comp-pct").value) || 0,
+      })).filter(c => c.name && c.pct > 0);
+      if (!comps.length) { toast("Inserisci almeno un componente con percentuale", 4000); return; }
+      // conserva le note della miscela presenti nella scheda (o quelle del preset appena caricato)
+      let note = subForm.dataset.note;
+      if (note == null) {
+        const walk = nodes => { for (const n of nodes || []) { if (/^note\s+miscela/i.test(String(n.key || "").trim())) return String(n.value || "").trim(); const r = walk(n.children); if (r) return r; } return ""; };
+        note = walk(secSubstrato?.items);
+      }
+      const body = [
+        `- **Miscela:** ${nome || "Miscela personalizzata"}`,
+        ...(note ? [`- **Note Miscela:** ${note}`] : []),
+        "- **Composizione:**",
+        ...comps.map(c => `  - **${c.name}:** ${String(c.pct).replace(",", ".")}%`),
+      ].join("\n");
+      try {
+        await api(`/api/piante/${current.id}/sezione`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sezione_titolo: secSubstrato?.title || "Substrato", markdown_sezione: body }),
+        });
+        toast("Substrato salvato");
+        await renderDetail(current.id);
+      } catch (err) {
+        toast("Errore salvataggio Substrato: " + err.message, 5000);
+      }
+    };
+  }
+
   const btnEditColt = $("#btn-edit-coltivazione");
   const coltSel = $("#coltivazione-select");
   const coltView = $("#coltivazione-view-mode");
@@ -6123,8 +6208,6 @@ function buildWizardMarkdown() {
   const etaCertaInput = ($("#w-eta-certa")?.value || "").trim();
   const gruppoSel = ($("#w-gruppo")?.value || "").trim();
   const stileDesc = ($("#w-stile-desc")?.value || "").trim().replace(/\s*\n+\s*/g, " ");
-  const stileRami = ($("#w-stile-rami")?.value || "").trim();
-  const stileTc = ($("#w-stile-tc")?.value || "").trim();
   const coltivazione = ($("#w-coltivazione")?.value || "In Vaso").trim();
   const ageLine = etaCertaInput
     ? `  - **Età Certa:** ${etaCertaInput}`
@@ -6165,8 +6248,6 @@ function buildWizardMarkdown() {
     "## 3. Stile",
     `- **Stile Scelto:** ${stile}`,
     ...(stileDesc ? [`- **Descrizione Stile:** ${stileDesc}`] : []),
-    ...(stileRami ? [`- **Altezza Rami Principali:** ${stileRami}`] : []),
-    ...(stileTc ? [`- **Trunk Chop:** ${stileTc}`] : []),
     "",
     "## 4. Substrato",
     "- **Miscela:** [Da definire]",
