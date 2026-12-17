@@ -2326,3 +2326,9 @@ dialog#dlg .modal input, dialog#dlg .modal select, dialog#dlg .modal textarea { 
 .wiz-sub-row input[type=number] { width: 100%; padding: 9px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg-elev); color: var(--text); font: inherit; box-sizing: border-box; }
 .wiz-sub-row input[type=number]:focus, .wiz-sub-row input[type=text]:focus { border-color: var(--line-strong); outline: none; }
 .wiz-sub-row .tool { padding: 0; }
+
+.colt-view { display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 1fr); gap: 20px; align-items: center; }
+.colt-fig { background: radial-gradient(120% 120% at 50% 0%, #1d1c18 0%, #0f0f0d 80%); border: 1px solid var(--line, rgba(200,164,100,.16)); border-radius: 12px; padding: 8px; }
+.vaso-svg { width: 100%; height: auto; display: block; }
+.vs-q { fill: #b9ad94; font-size: 11px; font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) { .colt-view { grid-template-columns: 1fr; } }

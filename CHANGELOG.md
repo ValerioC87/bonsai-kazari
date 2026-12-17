@@ -1,5 +1,10 @@
 # Novità
 
+## 2.24.0 (17/12/2026)
+- **Disegno del vaso** nel riquadro Coltivazione: immagine vettoriale in proporzione alle dimensioni (larghezza, altezza, profondità) con le quote. Per i vasi di tipo **Meshpot** ha l'aspetto di un vaso in rete di plastica (fori quadrati, bordi e montanti pieni, substrato in vista); per forma ovale/rotonda un vaso a cilindro, per gli altri un vaso pieno.
+- **Rimosso lo Storico Vasi / Contenitori** (riquadro, modulo di aggiunta e scrittura nel Markdown). Le vecchie voci «Storico Vasi» già presenti nelle schede vengono eliminate al prossimo salvataggio del riquadro (restano le copie in `.backup`).
+- 2.23.1: il riquadro Substrato spiega perché litri e grammi non compaiono quando manca un vaso con capacità nota.
+
 ## 2.23.1 (17/12/2026)
 - **Substrato:** quando la pianta non ha un vaso con capacità nota (come nelle schede create dalla procedura guidata senza scegliere il vaso) il riquadro spiega perché litri e grammi non compaiono e dove assegnare il vaso.
 

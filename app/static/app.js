@@ -2942,6 +2942,89 @@ function openVasoPresetDialog({ title, subtitle, submitLabel, defaultName }) {
   });
 }
 
+// Disegno vettoriale del vaso in proporzione alle dimensioni; aspetto "meshpot" (rete di fori) per i vasi di tipo mesh
+function renderVasoSvg(data) {
+  const L = parseDimensionCm(data.larghezza) || 16;
+  const H = parseDimensionCm(data.altezza) || 8;
+  const D = parseDimensionCm(data.profondita) || L;
+  const known = !!(parseDimensionCm(data.larghezza) && parseDimensionCm(data.altezza));
+  const tip = String(data.tipologia || "").toLowerCase();
+  const forma = String(data.forma || "").toLowerCase();
+  const isMesh = tip.includes("mesh");
+  const round = /ovale|rotond|tond|circol/.test(forma);
+  const W = 360, Hh = 230;
+  const depthK = 0.42;                       // proiezione obliqua della profondità
+  const k = Math.min((W - 90) / (L + D * depthK), (Hh - 70) / (H + D * depthK * 0.7));
+  const w = L * k, h = H * k, dx = D * k * depthK, dy = D * k * depthK * 0.7;
+  const x0 = (W - (w + dx)) / 2, y0 = Hh - 34;           // angolo basso-sinistro della faccia frontale
+  const yt = y0 - h;                                       // bordo alto della faccia frontale
+  const f1 = n => n.toFixed(1);
+  const rimH = Math.max(5, h * 0.13);
+  const gold = "#c8a464";
+  const plastic = "#262826", plasticHi = "#3a3d3a";
+  let body = "";
+
+  const holes = (gx, gy, gw, gh, tr = "") => {
+    // fori quadrati arrotondati disposti a griglia tra bordo alto e base
+    const cols = Math.max(3, Math.round(gw / 9)), rows = Math.max(2, Math.round(gh / 9));
+    const cw = gw / cols, ch = gh / rows, hw = cw * 0.62, hh = ch * 0.62;
+    let out = "";
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+      out += `<rect x="${f1(gx + c * cw + (cw - hw) / 2)}" y="${f1(gy + r * ch + (ch - hh) / 2)}" width="${f1(hw)}" height="${f1(hh)}" rx="1.2" fill="#0d0e0c"/>`;
+    }
+    return `<g${tr ? ` transform="${tr}"` : ""}>${out}</g>`;
+  };
+
+  if (round) {
+    const rx = w / 2, ry = Math.max(6, dy * 0.9), cx = x0 + dx / 2 + rx, cyTop = yt - dy * 0.1, cyBot = y0 - dy * 0.1;
+    body = `
+      <ellipse cx="${f1(cx)}" cy="${f1(cyBot + 6)}" rx="${f1(rx * 0.95)}" ry="${f1(ry * 0.6)}" fill="#000" opacity=".35"/>
+      <path d="M${f1(cx - rx)} ${f1(cyTop)} L${f1(cx - rx * 0.9)} ${f1(cyBot)} A${f1(rx * 0.9)} ${f1(ry * 0.9)} 0 0 0 ${f1(cx + rx * 0.9)} ${f1(cyBot)} L${f1(cx + rx)} ${f1(cyTop)} Z" fill="url(#vs-body)" stroke="${gold}" stroke-opacity=".35"/>
+      <ellipse cx="${f1(cx)}" cy="${f1(cyTop)}" rx="${f1(rx)}" ry="${f1(ry)}" fill="${plasticHi}" stroke="${gold}" stroke-opacity=".45"/>
+      <ellipse cx="${f1(cx)}" cy="${f1(cyTop)}" rx="${f1(rx * 0.86)}" ry="${f1(ry * 0.78)}" fill="url(#vs-soil)"/>`;
+  } else {
+    // base ombra
+    body += `<ellipse cx="${f1(x0 + (w + dx) / 2)}" cy="${f1(y0 + 7)}" rx="${f1((w + dx) / 2)}" ry="6" fill="#000" opacity=".35"/>`;
+    // faccia laterale destra (skew) e frontale
+    body += `<g transform="translate(${f1(x0 + w)} ${f1(yt)}) matrix(1 ${f1(-dy / dx)} 0 1 0 0)">
+        <rect x="0" y="0" width="${f1(dx)}" height="${f1(h)}" fill="${isMesh ? plastic : "url(#vs-side)"}" stroke="${gold}" stroke-opacity=".3"/>
+        ${isMesh ? holes(dx * 0.1, rimH + 2, dx * 0.8, h - rimH * 2 - 4) : ""}
+        <rect x="0" y="0" width="${f1(dx)}" height="${f1(rimH)}" fill="${plasticHi}"/>
+        <rect x="0" y="${f1(h - rimH * 0.8)}" width="${f1(dx)}" height="${f1(rimH * 0.8)}" fill="${plasticHi}"/>
+      </g>`;
+    body += `<rect x="${f1(x0)}" y="${f1(yt)}" width="${f1(w)}" height="${f1(h)}" fill="${isMesh ? plastic : "url(#vs-body)"}" stroke="${gold}" stroke-opacity=".35"/>`;
+    if (isMesh) {
+      body += holes(x0 + w * 0.06, yt + rimH + 2, w * 0.88, h - rimH * 1.9 - 4);
+      // montanti d'angolo e bordi pieni
+      body += `<rect x="${f1(x0)}" y="${f1(yt)}" width="${f1(w * 0.05)}" height="${f1(h)}" fill="${plasticHi}"/>
+               <rect x="${f1(x0 + w * 0.95)}" y="${f1(yt)}" width="${f1(w * 0.05)}" height="${f1(h)}" fill="${plasticHi}"/>
+               <rect x="${f1(x0)}" y="${f1(yt)}" width="${f1(w)}" height="${f1(rimH)}" fill="${plasticHi}"/>
+               <rect x="${f1(x0)}" y="${f1(y0 - rimH * 0.8)}" width="${f1(w)}" height="${f1(rimH * 0.8)}" fill="${plasticHi}"/>`;
+    } else {
+      body += `<rect x="${f1(x0)}" y="${f1(yt)}" width="${f1(w)}" height="${f1(rimH * 0.7)}" fill="#ffffff" opacity=".06"/>`;
+    }
+    // faccia superiore con il substrato
+    body += `<path d="M${f1(x0)} ${f1(yt)} L${f1(x0 + dx)} ${f1(yt - dy)} L${f1(x0 + w + dx)} ${f1(yt - dy)} L${f1(x0 + w)} ${f1(yt)} Z" fill="${plasticHi}" stroke="${gold}" stroke-opacity=".4"/>
+      <path d="M${f1(x0 + w * 0.05 + dx * 0.1)} ${f1(yt - dy * 0.1)} L${f1(x0 + dx * 0.9)} ${f1(yt - dy * 0.9)} L${f1(x0 + w * 0.95 + dx * 0.9)} ${f1(yt - dy * 0.9)} L${f1(x0 + w * 0.95 + dx * 0.1)} ${f1(yt - dy * 0.1)} Z" fill="url(#vs-soil)"/>`;
+  }
+
+  // quote
+  const q = (t, x, y, anchor = "middle", extra = "") => `<text x="${f1(x)}" y="${f1(y)}" text-anchor="${anchor}" class="vs-q"${extra}>${esc(t)}</text>`;
+  const cm = v => `${String(Math.round(v * 10) / 10).replace(".", ",")} cm`;
+  const dims = known
+    ? q(cm(L), x0 + w / 2, y0 + 22) + q(cm(H), x0 - 8, yt + h / 2 + 4, "end") + q(cm(D), x0 + w + dx + 6, yt - dy / 2 - 2, "start")
+    : q("dimensioni da definire", W / 2, Hh - 8);
+
+  return `<svg viewBox="0 0 ${W} ${Hh}" class="vaso-svg" role="img" aria-label="Disegno del vaso ${esc(data.tipologia || "")} ${esc(data.forma || "")}">
+    <defs>
+      <linearGradient id="vs-body" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#4a4d49"/><stop offset="1" stop-color="#1c1e1c"/></linearGradient>
+      <linearGradient id="vs-side" x1="0" x2="1"><stop offset="0" stop-color="#262826"/><stop offset="1" stop-color="#171917"/></linearGradient>
+      <radialGradient id="vs-soil" cx=".5" cy=".4" r=".8"><stop offset="0" stop-color="#6a5a42"/><stop offset="1" stop-color="#3a3023"/></radialGradient>
+    </defs>
+    ${body}${dims}
+  </svg>`;
+}
+
 function renderColtivazioneCard(secHw, p) {
   const data = extractColtivazioneData(secHw, p);
   const optionsHtml = COLTIVAZIONE_OPTIONS.map(opt =>
@@ -2971,12 +3054,6 @@ function renderColtivazioneCard(secHw, p) {
     }),
   ].join("");
 
-  const vasiListHtml = data.storicoVasi.length
-    ? `<ul class="storico-list">${data.storicoVasi.map(v =>
-        `<li class="storico-item"><span class="storico-date">${esc(v.data || "—")}</span><span class="storico-text"><b>${esc(v.vaso || "Contenitore")}</b>${v.note ? ` — ${esc(v.note)}` : ""}</span></li>`
-      ).join("")}</ul>`
-    : `<p class="storico-empty">Nessun vaso o contenitore registrato nello storico.</p>`;
-
   return `<section class="card sec coltivazione-card" data-sec-title="${esc(secHw?.title || "Coltivazione")}">
     <div class="sec-head-row classe-head-row">
       <div class="sec-title-inline">
@@ -2988,8 +3065,9 @@ function renderColtivazioneCard(secHw, p) {
       <button type="button" class="icon-edit-btn" id="btn-edit-coltivazione" title="Modifica Coltivazione" aria-label="Modifica Coltivazione">✎</button>
     </div>
 
-    <div id="coltivazione-view-mode">
-      ${tree(vasoRows, false)}
+    <div id="coltivazione-view-mode" class="colt-view">
+      <div class="colt-fig">${renderVasoSvg(data)}</div>
+      <div class="colt-rows">${tree(vasoRows, false)}</div>
     </div>
 
     <form id="coltivazione-edit-form" class="rel-edit-form" hidden>
@@ -3042,18 +3120,6 @@ function renderColtivazioneCard(secHw, p) {
       </div>
     </form>
 
-    <div class="vasi-history-panel">
-      <div class="vasi-history-head">
-        <strong>Storico Vasi / Contenitori (${data.storicoVasi.length})</strong>
-      </div>
-      ${vasiListHtml}
-      <form id="vaso-history-add-form" class="vaso-add-form">
-        <input type="date" id="vaso-hist-date" class="rel-val-inp vaso-inp-date" value="${esc(getTodayIsoDate())}" required aria-label="Data vaso">
-        <input type="text" id="vaso-hist-name" class="rel-val-inp vaso-inp-name" placeholder="Vaso / Contenitore (es. Certré Pisa gres 22×16×6 cm)" required aria-label="Nome o descrizione vaso">
-        <input type="text" id="vaso-hist-note" class="rel-val-inp vaso-inp-note" placeholder="Note (es. smaltato, rinvaso primaverile)" aria-label="Note vaso">
-        <button type="submit" class="tool">Aggiungi vaso</button>
-      </form>
-    </div>
   </section>`;
 }
 
@@ -3841,7 +3907,7 @@ async function renderDetail(id) {
       const chosenMod = coltSel?.value || extractColtivazioneData(secBonsaiHw, p).modalita || "In Vaso";
       const cData = extractColtivazioneData(secBonsaiHw, p);
       const st = readColtFormState();
-      const mdBody = buildInVasoMarkdownLines(chosenMod, st, cData.storicoVasi || []).join("\n");
+      const mdBody = buildInVasoMarkdownLines(chosenMod, st, []).join("\n");
       try {
         await api(`/api/piante/${current.id}/sezione`, {
           method: "PUT",
@@ -3860,7 +3926,7 @@ async function renderDetail(id) {
     coltSel.onchange = async () => {
       const chosenMod = coltSel.value || "In Vaso";
       const cData = extractColtivazioneData(secBonsaiHw, p);
-      const mdBody = buildInVasoMarkdownLines(chosenMod, cData, cData.storicoVasi || []).join("\n");
+      const mdBody = buildInVasoMarkdownLines(chosenMod, cData, []).join("\n");
       try {
         await api(`/api/piante/${current.id}/sezione`, {
           method: "PUT",
@@ -3871,37 +3937,6 @@ async function renderDetail(id) {
         await renderDetail(current.id);
       } catch (err) {
         toast("Errore aggiornamento Coltivazione: " + err.message);
-      }
-    };
-  }
-
-  const vasoAddForm = $("#vaso-history-add-form");
-  if (vasoAddForm) {
-    vasoAddForm.onsubmit = async e => {
-      e.preventDefault();
-      const cData = extractColtivazioneData(secBonsaiHw, p);
-      const chosenMod = $("#coltivazione-select")?.value || cData.modalita || "In Vaso";
-      const vDate = ($("#vaso-hist-date")?.value || getTodayIsoDate()).trim();
-      const vName = ($("#vaso-hist-name")?.value || "").trim();
-      const vNote = ($("#vaso-hist-note")?.value || "").trim();
-      if (!vName) return;
-
-      const newEntry = { data: vDate, vaso: vName, note: vNote };
-      const nextHist = [newEntry, ...(cData.storicoVasi || [])];
-      saveLocalHistory(current.id, "vasi", nextHist);
-
-      const mdBody = buildInVasoMarkdownLines(chosenMod, cData, nextHist).join("\n");
-
-      try {
-        await api(`/api/piante/${current.id}/sezione`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ sezione_titolo: secBonsaiHw?.title || "Coltivazione", markdown_sezione: mdBody }),
-        });
-        toast("Vaso aggiunto allo storico");
-        await renderDetail(current.id);
-      } catch (err) {
-        toast("Errore salvataggio storico vasi: " + err.message);
       }
     };
   }

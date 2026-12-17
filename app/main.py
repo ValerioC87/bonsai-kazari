@@ -61,7 +61,7 @@ MAX_FOTO = 30_000_000
 MAX_FOTO_PER_RICHIESTA = 40
 
 PIANTE_DIR.mkdir(parents=True, exist_ok=True)
-app = FastAPI(title="Bonsai Kazari", version="2.23.1")
+app = FastAPI(title="Bonsai Kazari", version="2.24.0")
 SCRITTURE = asyncio.Lock()
 
 
@@ -977,26 +977,13 @@ def _corpo_sezione(raw: str, titolo: str) -> str:
 
 def _vaso_in_text(raw: str, preset: dict) -> str:
     """Scrive il vaso nella sezione Coltivazione della scheda (o in Bonsai & Hardware), conservando le altre voci."""
-    existing_storico: list[dict] = []
     titolo = titolo_sezione_coltivazione(parse_markdown(raw)["sezioni"])
     sec_match = None
     if titolo:
         sec_body = _corpo_sezione(raw, titolo)
         sec_match = True
-        hist_m = re.search(r"(?ms)-\s*\*\*Storico Vasi / Contenitori:\*\*\s*\n((?:\s+-\s+.*\n?)*)", sec_body)
-        if hist_m:
-            for ln in hist_m.group(1).splitlines():
-                m_it = re.match(r"^\s*-\s*\*\*([^*]+):\*\*\s*(.+)$", ln)
-                if m_it:
-                    dt_s = m_it.group(1).strip()
-                    rest_s = m_it.group(2).strip()
-                    note_m = re.match(r"^(.*?)\s*\(([^()]+)\)\s*$", rest_s)
-                    if note_m:
-                        existing_storico.append({"data": dt_s, "vaso": note_m.group(1).strip(), "note": note_m.group(2).strip()})
-                    else:
-                        existing_storico.append({"data": dt_s, "vaso": rest_s, "note": ""})
 
-    new_body = _build_coltivazione_vaso_md("In Vaso", preset, existing_storico)
+    new_body = _build_coltivazione_vaso_md("In Vaso", preset, [])
     if sec_match:
         if re.search(r"(?im)^\s*[-*]\s*\*\*Contenitore Attuale:\*\*", sec_body):
             new_body += f"\n- **Contenitore Attuale:** {preset['nome']}"
