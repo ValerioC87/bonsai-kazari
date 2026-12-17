@@ -200,7 +200,7 @@ main{flex:1;min-width:0;padding:24px 36px 56px;max-width:1440px}
 .tag{display:inline-block;padding:1px 7px;border-radius:5px;font-size:11px;background:rgba(255,255,255,.06);color:var(--mut);margin-left:6px}
 .tag.ok{background:var(--moss-bg);color:#c3d6b8}
 
-.day-modal{width:min(760px,94vw);max-height:88vh;overflow:auto}
+.day-modal{width:100%;max-width:none;overflow-wrap:anywhere}
 .day-body{display:grid;gap:18px}
 .day-sec h3{font:500 20px var(--serif);color:var(--gold-light);margin-bottom:10px}
 .ev-stack{display:grid;gap:10px}
@@ -1584,8 +1584,9 @@ input[type=date]:focus,select:focus,input[type=text]:focus{
 }
 
 .essenza-wizard-modal {
-  max-width: 560px;
-  width: 94vw;
+  width: 100%;
+  max-width: none;
+  box-sizing: border-box;
 }
 .wiz-stepper {
   display: flex;
@@ -2298,3 +2299,11 @@ body.is-mobile-device .sub-quick-preset-bar {
 .npk-svg { width: 100%; height: auto; display: block; }
 .npk-ax { fill: #9aa0b4; font-size: 11px; font-variant-numeric: tabular-nums; }
 .npk-line polyline { vector-effect: non-scaling-stroke; }
+
+/* Finestre: la larghezza si imposta sul <dialog> (non sul contenuto) così non compaiono barre orizzontali */
+dialog { max-width: 96vw; max-height: 92vh; overflow-x: hidden; overflow-y: auto; box-sizing: border-box; }
+dialog .modal { box-sizing: border-box; min-width: 0; }
+dialog#day-dlg { width: min(860px, 96vw); }
+dialog#dlg { width: min(820px, 96vw); }
+dialog#int-edit-dlg { width: min(680px, 96vw); }
+dialog#dlg .modal input, dialog#dlg .modal select, dialog#dlg .modal textarea { max-width: 100%; box-sizing: border-box; }

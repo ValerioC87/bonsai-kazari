@@ -1,5 +1,8 @@
 # Novità
 
+## 2.22.1 (17/12/2026)
+- **Finestre a dimensione corretta:** la «Nuova Essenza» e il dettaglio del giorno nel Calendario (clic su un evento) si aprivano larghe 560 px mentre il contenuto ne richiedeva di più, con testo tagliato e barre di scorrimento orizzontali. Ora la larghezza è impostata sulla finestra stessa (Nuova Essenza fino a 820 px, dettaglio giorno fino a 860 px, modifica intervento 680 px), senza barre orizzontali e con a capo automatico dei testi lunghi. Sul telefono occupano la larghezza dello schermo. Se il contenuto è più alto dello schermo resta solo lo scorrimento verticale.
+
 ## 2.22.0 (16/12/2026)
 - **Nuovo riquadro «Protocollo Nutrizionale»** nel tab Coltivazione (dopo Substrato): gruppo botanico (Conifere, Latifoglie, Acidofile) e **grafico a linee** mese per mese (marzo-novembre, grammi sull'asse verticale) con Azoto (giallo), Fosforo (viola), Potassio (fucsia), su sfondo scuro con leggero effetto neon. Passando sui punti si vede il valore.
 - **Valori dal ChemTL:** il grafico somma gli interventi del gruppo nel prontuario più recente. NPK dai nomi dei concimi liquidi (es. 30-10-10) e dal catalogo dei granulari (OrtoFast 20-10-10, OrtoSlow 12-12-17, OrtoFruit 5-6-14). Fosforo e potassio sono espressi come P₂O₅ e K₂O (come in etichetta). Liquidi: dose per tanica da 6 L; granulari: grammi per vaso (centro dell'intervallo). Per le piante in crescita indisturbata gli interventi da saltare sono esclusi.
