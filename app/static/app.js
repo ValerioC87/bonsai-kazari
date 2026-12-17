@@ -2953,9 +2953,9 @@ function renderVasoSvg(data) {
   const isMesh = tip.includes("mesh");
   const round = /ovale|rotond|tond|circol/.test(forma);
   const W = 360, Hh = 230;
-  const depthK = 0.42;                       // proiezione obliqua della profondità
-  const k = Math.min((W - 90) / (L + D * depthK), (Hh - 70) / (H + D * depthK * 0.7));
-  const w = L * k, h = H * k, dx = D * k * depthK, dy = D * k * depthK * 0.7;
+  const depthK = 0.36;                       // proiezione obliqua della profondità
+  const k = Math.min((W - 90) / (L + D * depthK), (Hh - 70) / (H + D * depthK * 0.5));
+  const w = L * k, h = H * k, dx = D * k * depthK, dy = D * k * depthK * 0.5;
   const x0 = (W - (w + dx)) / 2, y0 = Hh - 34;           // angolo basso-sinistro della faccia frontale
   const yt = y0 - h;                                       // bordo alto della faccia frontale
   const f1 = n => n.toFixed(1);
@@ -2982,6 +2982,70 @@ function renderVasoSvg(data) {
       <path d="M${f1(cx - rx)} ${f1(cyTop)} L${f1(cx - rx * 0.9)} ${f1(cyBot)} A${f1(rx * 0.9)} ${f1(ry * 0.9)} 0 0 0 ${f1(cx + rx * 0.9)} ${f1(cyBot)} L${f1(cx + rx)} ${f1(cyTop)} Z" fill="url(#vs-body)" stroke="${gold}" stroke-opacity=".35"/>
       <ellipse cx="${f1(cx)}" cy="${f1(cyTop)}" rx="${f1(rx)}" ry="${f1(ry)}" fill="${plasticHi}" stroke="${gold}" stroke-opacity=".45"/>
       <ellipse cx="${f1(cx)}" cy="${f1(cyTop)}" rx="${f1(rx * 0.86)}" ry="${f1(ry * 0.78)}" fill="url(#vs-soil)"/>`;
+  } else if (isMesh) {
+    // cesto quadrato in plastica nera: rastremato verso il fondo, bordo piatto sporgente, fessure verticali
+    const taper = z => 0.84 + 0.16 * z;
+    const P = (u, d, z) => [
+      x0 + w * (0.5 + (u - 0.5) * taper(z)) + dx * (0.5 + (d - 0.5) * taper(z)),
+      yt + h * (1 - z) - dy * (0.5 + (d - 0.5) * taper(z)),
+    ];
+    const pt = (u, d, z) => P(u, d, z).map(f1).join(" ");
+    const quad = (a, b, c, e) => `M${pt(...a)} L${pt(...b)} L${pt(...c)} L${pt(...e)} Z`;
+    const FLANGE = 0.06, WALL = 0.045, BAND_TOP = 0.88, BAND_BOT = 0.07;
+    const charcoal = "#2c2e2d", charcoalDk = "#1f2120", lip = "#4a4d4b", lipHi = "#5b5f5c";
+
+    // fessure su una parete: pos(a, z) -> punto; colonne in funzione della larghezza, righe a gruppi separati da nervature
+    const slots = (pos, cols, ribs) => {
+      const rows = [], span = BAND_TOP - BAND_BOT - 0.02;
+      const groups = ribs.length + 1, gH = (span - ribs.length * 0.05) / groups;
+      for (let g = 0; g < groups; g++) {
+        const zb = BAND_BOT + 0.01 + g * (gH + 0.05);
+        const nRows = Math.max(2, Math.round(gH * H / 1.5));
+        for (let r = 0; r < nRows; r++) rows.push([zb + (r + 0.12) * gH / nRows, zb + (r + 0.88) * gH / nRows]);
+      }
+      let dd = "";
+      for (let c = 0; c < cols; c++) {
+        const a0 = (c + 0.22) / cols, a1 = (c + 0.78) / cols;
+        for (const [z0, z1] of rows) {
+          const A = pos(a0, z0), B = pos(a1, z0), C = pos(a1, z1), E = pos(a0, z1);
+          dd += `M${f1(A[0])} ${f1(A[1])}L${f1(B[0])} ${f1(B[1])}L${f1(C[0])} ${f1(C[1])}L${f1(E[0])} ${f1(E[1])}Z`;
+        }
+      }
+      return dd;
+    };
+    const colsFront = Math.max(10, Math.round(L * 1.4)), colsSide = Math.max(10, Math.round(D * 1.4));
+    const ribs = H >= 7 ? [0.5] : [];
+    const front = (a, z) => P(a, 0, z), side = (a, z) => P(1, a, z);
+    const backIn = (a, z) => P(a, 1 - WALL, z), leftIn = (a, z) => P(WALL, a, z);
+
+    body += `<ellipse cx="${f1(x0 + (w + dx) / 2)}" cy="${f1(y0 + 6)}" rx="${f1((w + dx) / 2 * 0.95)}" ry="6" fill="#000" opacity=".4"/>`;
+    // interno: pareti posteriore e sinistra viste dall'alto, con le fessure
+    body += `<path d="${quad([0, 1, 1], [1, 1, 1], [1, 1, 0.3], [0, 1, 0.3])}" fill="${charcoalDk}"/>
+             <path d="${quad([0, 0, 1], [0, 1, 1], [0, 1, 0.3], [0, 0, 0.3])}" fill="#252726"/>
+             <path d="${slots(backIn, colsFront, ribs)}" fill="#0a0b0a" transform="translate(0 0)"/>
+             <path d="${slots(leftIn, colsSide, ribs)}" fill="#0a0b0a"/>`;
+    // substrato (poco sotto il bordo)
+    const zs = 0.86;
+    body += `<path d="${quad([WALL, WALL, zs], [1 - WALL, WALL, zs], [1 - WALL, 1 - WALL, zs], [WALL, 1 - WALL, zs])}" fill="url(#vs-soil)"/>`;
+    // parete destra e frontale
+    body += `<path d="${quad([1, 0, 1], [1, 1, 1], [1, 1, 0], [1, 0, 0])}" fill="url(#vs-side)"/>
+             <path d="${slots(side, colsSide, ribs)}" fill="#0b0c0b"/>
+             <path d="${quad([1, 0, BAND_TOP], [1, 1, BAND_TOP], [1, 1, 1], [1, 0, 1])}" fill="${lip}" opacity=".9"/>
+             <path d="${quad([1, 0, BAND_BOT], [1, 1, BAND_BOT], [1, 1, 0], [1, 0, 0])}" fill="${charcoalDk}"/>`;
+    body += `<path d="${quad([0, 0, 1], [1, 0, 1], [1, 0, 0], [0, 0, 0])}" fill="url(#vs-body)"/>
+             <path d="${slots(front, colsFront, ribs)}" fill="#0d0e0d"/>
+             <path d="${quad([0, 0, BAND_TOP], [1, 0, BAND_TOP], [1, 0, 1], [0, 0, 1])}" fill="${lip}"/>
+             <path d="${quad([0, 0, BAND_BOT], [1, 0, BAND_BOT], [1, 0, 0], [0, 0, 0])}" fill="${charcoal}"/>`;
+    // bordo piatto sporgente (flangia) attorno all'apertura
+    const out = (u, d) => [u < 0.5 ? -FLANGE : 1 + FLANGE, d < 0.5 ? -FLANGE : 1 + FLANGE];
+    const [o00, o10, o11, o01] = [out(0, 0), out(1, 0), out(1, 1), out(0, 1)];
+    const inn = [[WALL * 0.6, WALL * 0.6], [1 - WALL * 0.6, WALL * 0.6], [1 - WALL * 0.6, 1 - WALL * 0.6], [WALL * 0.6, 1 - WALL * 0.6]];
+    const poly = pts => pts.map(([u, d], i) => `${i ? "L" : "M"}${pt(u, d, 1)}`).join(" ") + "Z";
+    body += `<path d="${poly([o00, o10, o11, o01])} ${poly(inn)}" fill="${lipHi}" fill-rule="evenodd" stroke="#16171a" stroke-width=".6"/>`;
+    // spessore del bordo (fronte e destra)
+    const th = 0.035;
+    body += `<path d="M${pt(o00[0], o00[1], 1)} L${pt(o10[0], o10[1], 1)} L${pt(o10[0], o10[1], 1 - th)} L${pt(o00[0], o00[1], 1 - th)} Z" fill="${lip}"/>
+             <path d="M${pt(o10[0], o10[1], 1)} L${pt(o11[0], o11[1], 1)} L${pt(o11[0], o11[1], 1 - th)} L${pt(o10[0], o10[1], 1 - th)} Z" fill="#3b3e3c"/>`;
   } else {
     // base ombra
     body += `<ellipse cx="${f1(x0 + (w + dx) / 2)}" cy="${f1(y0 + 7)}" rx="${f1((w + dx) / 2)}" ry="6" fill="#000" opacity=".35"/>`;
@@ -3006,8 +3070,7 @@ function renderVasoSvg(data) {
     // faccia superiore con il substrato
     body += `<path d="M${f1(x0)} ${f1(yt)} L${f1(x0 + dx)} ${f1(yt - dy)} L${f1(x0 + w + dx)} ${f1(yt - dy)} L${f1(x0 + w)} ${f1(yt)} Z" fill="${plasticHi}" stroke="${gold}" stroke-opacity=".4"/>
       <path d="M${f1(x0 + w * 0.05 + dx * 0.1)} ${f1(yt - dy * 0.1)} L${f1(x0 + dx * 0.9)} ${f1(yt - dy * 0.9)} L${f1(x0 + w * 0.95 + dx * 0.9)} ${f1(yt - dy * 0.9)} L${f1(x0 + w * 0.95 + dx * 0.1)} ${f1(yt - dy * 0.1)} Z" fill="url(#vs-soil)"/>`;
-  }
-
+    }
   // quote
   const q = (t, x, y, anchor = "middle", extra = "") => `<text x="${f1(x)}" y="${f1(y)}" text-anchor="${anchor}" class="vs-q"${extra}>${esc(t)}</text>`;
   const cm = v => `${String(Math.round(v * 10) / 10).replace(".", ",")} cm`;

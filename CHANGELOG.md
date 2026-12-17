@@ -1,5 +1,8 @@
 # Novità
 
+## 2.24.1 (17/12/2026)
+- **Disegno del Meshpot rifatto** sul modello del cesto quadrato in plastica nera: pareti rastremate verso il fondo, bordo piatto sporgente attorno all'apertura, fessure verticali con nervatura centrale, fascia piena in alto e in basso, interno visibile con il substrato. Numero di fessure in proporzione alle dimensioni; prospettiva meno schiacciata anche per gli altri vasi.
+
 ## 2.24.0 (17/12/2026)
 - **Disegno del vaso** nel riquadro Coltivazione: immagine vettoriale in proporzione alle dimensioni (larghezza, altezza, profondità) con le quote. Per i vasi di tipo **Meshpot** ha l'aspetto di un vaso in rete di plastica (fori quadrati, bordi e montanti pieni, substrato in vista); per forma ovale/rotonda un vaso a cilindro, per gli altri un vaso pieno.
 - **Rimosso lo Storico Vasi / Contenitori** (riquadro, modulo di aggiunta e scrittura nel Markdown). Le vecchie voci «Storico Vasi» già presenti nelle schede vengono eliminate al prossimo salvataggio del riquadro (restano le copie in `.backup`).
