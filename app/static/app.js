@@ -2633,6 +2633,7 @@ function renderSubstratoCard(secSubstrato, p, vasoLitri = null) {
     <div id="substrato-view-mode">
       ${metaHtml}
       ${chartHtml}
+      ${chartHtml && !(vasoLitri > 0) ? `<p class="hint" style="margin:8px 0 0">Litri e grammi dei componenti compaiono quando alla pianta è assegnato un vaso con capacità nota: scegli un preset (o inserisci le dimensioni) nel riquadro <b>Coltivazione</b> sopra.</p>` : ""}
       ${emptyMsg}
     </div>
     <form id="substrato-edit-form" class="rel-edit-form" hidden>

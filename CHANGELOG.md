@@ -1,5 +1,8 @@
 # Novità
 
+## 2.23.1 (17/12/2026)
+- **Substrato:** quando la pianta non ha un vaso con capacità nota (come nelle schede create dalla procedura guidata senza scegliere il vaso) il riquadro spiega perché litri e grammi non compaiono e dove assegnare il vaso.
+
 ## 2.23.0 (17/12/2026)
 - **Barre di scorrimento** in tinta con il tema: sottili, color bronzo scuro su fondo trasparente (prima erano bianche).
 - **Procedura guidata, passo 3 – Substrato:** si sceglie un preset di substrato dall'elenco (con anteprima della composizione) oppure si seleziona «＋ Crea un nuovo preset…» e lo si compone sul momento (nome, componenti con percentuali, totale in tempo reale, note). Il preset nuovo viene salvato anche tra i preset di Strumenti e assegnato alla scheda.
