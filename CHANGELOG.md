@@ -1,5 +1,12 @@
 # Novità
 
+## 2.23.0 (17/12/2026)
+- **Barre di scorrimento** in tinta con il tema: sottili, color bronzo scuro su fondo trasparente (prima erano bianche).
+- **Procedura guidata, passo 3 – Substrato:** si sceglie un preset di substrato dall'elenco (con anteprima della composizione) oppure si seleziona «＋ Crea un nuovo preset…» e lo si compone sul momento (nome, componenti con percentuali, totale in tempo reale, note). Il preset nuovo viene salvato anche tra i preset di Strumenti e assegnato alla scheda.
+- **Passo 3 – Vaso:** con coltivazione «In Vaso» si può scegliere un preset di vaso (Meshpot, Certré…), con tipologia, materiale, forma e capacità già compilati nel riquadro Coltivazione.
+- **Passo 1 – campi in più:** Descrizione stile, Altezza rami principali, Trunk chop e **Gruppo botanico** (automatico oppure Conifere/Latifoglie/Acidofile) per completare ogni campo della scheda già alla creazione.
+- **Ricerca dati botanici:** ora interroga prima il database online gratuito **GBIF** (nome scientifico o comune → specie con autore, divisione, famiglia, genere, categoria e nomi volgari italiani/inglesi). Non pesca più dalle altre schede dell'archivio. Se il NAS è offline o il nome non viene trovato, usa l'atlante interno e lo dichiara nella fonte.
+
 ## 2.22.1 (17/12/2026)
 - **Finestre a dimensione corretta:** la «Nuova Essenza» e il dettaglio del giorno nel Calendario (clic su un evento) si aprivano larghe 560 px mentre il contenuto ne richiedeva di più, con testo tagliato e barre di scorrimento orizzontali. Ora la larghezza è impostata sulla finestra stessa (Nuova Essenza fino a 820 px, dettaglio giorno fino a 860 px, modifica intervento 680 px), senza barre orizzontali e con a capo automatico dei testi lunghi. Sul telefono occupano la larghezza dello schermo. Se il contenuto è più alto dello schermo resta solo lo scorrimento verticale.
 

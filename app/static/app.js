@@ -6022,7 +6022,10 @@ function buildWizardMarkdown() {
   const note = ($("#w-note")?.value || "").trim().replace(/\s*\n+\s*/g, " ") || "[Da rilevare]";
 
   const etaCertaInput = ($("#w-eta-certa")?.value || "").trim();
-  const miscela = ($("#w-miscela")?.value || "").trim() || "Akadama 50% · Pomice 30% · Lapillo 20%";
+  const gruppoSel = ($("#w-gruppo")?.value || "").trim();
+  const stileDesc = ($("#w-stile-desc")?.value || "").trim().replace(/\s*\n+\s*/g, " ");
+  const stileRami = ($("#w-stile-rami")?.value || "").trim();
+  const stileTc = ($("#w-stile-tc")?.value || "").trim();
   const coltivazione = ($("#w-coltivazione")?.value || "In Vaso").trim();
   const ageLine = etaCertaInput
     ? `  - **Età Certa:** ${etaCertaInput}`
@@ -6038,6 +6041,7 @@ function buildWizardMarkdown() {
     ...(genere ? [`- **Genere:** ${genere}`] : []),
     `- **Obiettivo di Stile:** ${stile}`,
     ...(provenienza ? [`- **Provenienza:** ${provenienza}`] : []),
+    ...(gruppoSel ? [`- **Gruppo Botanico:** ${gruppoSel}`] : []),
   ];
 
   return [
@@ -6061,9 +6065,12 @@ function buildWizardMarkdown() {
     "",
     "## 3. Stile",
     `- **Stile Scelto:** ${stile}`,
+    ...(stileDesc ? [`- **Descrizione Stile:** ${stileDesc}`] : []),
+    ...(stileRami ? [`- **Altezza Rami Principali:** ${stileRami}`] : []),
+    ...(stileTc ? [`- **Trunk Chop:** ${stileTc}`] : []),
     "",
     "## 4. Substrato",
-    `- **Miscela:** ${miscela}`,
+    "- **Miscela:** [Da definire]",
     "",
     "## 5. Coltivazione",
     `- **Modalità Coltivazione:** ${coltivazione}`,
@@ -6074,11 +6081,79 @@ function buildWizardMarkdown() {
   ].join("\n");
 }
 
+// ---- Procedura guidata: preset di substrato e vaso ----
+let wizPresets = { substrati: [], vasi: [] };
+
+function wizSubRowHtml(nome = "", pct = "") {
+  return `<div class="wiz-sub-row">
+    <input type="text" class="w-sub-c-nome" placeholder="Componente (es. Akadama)" value="${esc(nome)}">
+    <input type="number" class="w-sub-c-pct" min="0" max="100" step="1" placeholder="%" value="${esc(String(pct))}">
+    <button type="button" class="tool w-sub-c-del" title="Rimuovi">×</button>
+  </div>`;
+}
+
+function wizSubNewTotal() {
+  const tot = [...document.querySelectorAll("#w-sub-new-rows .w-sub-c-pct")].reduce((a, i) => a + (parseFloat(i.value) || 0), 0);
+  const el = $("#w-sub-new-tot");
+  if (el) el.textContent = `Totale ${fmtNum(tot, 1)}%${Math.abs(tot - 100) > 0.05 ? " (consigliato 100%)" : " ✓"}`;
+}
+
+function wizSubRefresh() {
+  const sel = $("#w-sub-preset");
+  const nuovo = sel.value === "__new__";
+  $("#w-sub-new").hidden = !nuovo;
+  const pr = wizPresets.substrati.find(x => x.id === sel.value);
+  $("#w-sub-preview").innerHTML = pr
+    ? `<ul class="wiz-sub-list">${pr.componenti.map(c => `<li><span>${esc(c.name)}</span><b>${esc(String(c.pct).replace(".", ","))}%</b></li>`).join("")}</ul>${pr.note ? `<small class="hint">${esc(pr.note)}</small>` : ""}`
+    : "";
+}
+
+function wizVasoRefresh() {
+  const inVaso = ($("#w-coltivazione")?.value || "In Vaso") === "In Vaso";
+  $("#w-vaso-fld").hidden = !inVaso;
+  const pr = wizPresets.vasi.find(x => x.id === $("#w-vaso-preset").value);
+  $("#w-vaso-info").textContent = pr ? [pr.tipologia, pr.materiale, pr.forma, pr.capacita ? `capacità ${pr.capacita}` : ""].filter(Boolean).join(" · ") : "";
+}
+
+async function loadWizardPresets() {
+  try {
+    const [sub, vasi] = await Promise.all([api("/api/substrati"), api("/api/vasi-preset")]);
+    wizPresets = { substrati: sub.presets || [], vasi: vasi.presets || [] };
+  } catch (e) {
+    wizPresets = { substrati: [], vasi: [] };
+  }
+  $("#w-sub-preset").innerHTML =
+    `<option value="">— Nessuno / lo definisco più tardi —</option>` +
+    wizPresets.substrati.map(x => `<option value="${esc(x.id)}">${esc(x.nome)}</option>`).join("") +
+    `<option value="__new__">＋ Crea un nuovo preset…</option>`;
+  $("#w-vaso-preset").innerHTML =
+    `<option value="">— Nessuno / lo definisco più tardi —</option>` +
+    wizPresets.vasi.map(x => `<option value="${esc(x.id)}">${esc(x.nome)}${x.capacita ? ` (${esc(x.capacita)})` : ""}</option>`).join("");
+  $("#w-sub-new-rows").innerHTML = wizSubRowHtml("", "") + wizSubRowHtml("", "") + wizSubRowHtml("", "");
+  $("#w-sub-new-nome").value = "";
+  $("#w-sub-new-note").value = "";
+  wizSubNewTotal();
+  wizSubRefresh();
+  wizVasoRefresh();
+}
+
+$("#w-sub-preset")?.addEventListener("change", wizSubRefresh);
+$("#w-vaso-preset")?.addEventListener("change", wizVasoRefresh);
+$("#w-coltivazione")?.addEventListener("change", wizVasoRefresh);
+$("#w-sub-new-add")?.addEventListener("click", () => {
+  $("#w-sub-new-rows").insertAdjacentHTML("beforeend", wizSubRowHtml("", ""));
+});
+$("#w-sub-new-rows")?.addEventListener("input", wizSubNewTotal);
+$("#w-sub-new-rows")?.addEventListener("click", e => {
+  const b = e.target.closest(".w-sub-c-del");
+  if (b) { b.closest(".wiz-sub-row").remove(); wizSubNewTotal(); }
+});
+
 async function openDialog() {
   $("#form").reset();
   setMode("wizard");
   setWizardStep(1);
-  if ($("#w-miscela")) $("#w-miscela").value = "Akadama 50% · Pomice 30% · Lapillo 20%";
+  await loadWizardPresets();
   if ($("#w-data-ril")) $("#w-data-ril").value = getTodayIsoDate();
   if ($("#botanica-lookup-status")) $("#botanica-lookup-status").textContent = "";
   $("#f-err").hidden = true;
@@ -6175,6 +6250,28 @@ $("#form").onsubmit = async e => {
     fd.append("kazari_id", chosenKzId);
   }
   try {
+    if (mode === "wizard") {
+      let subId = $("#w-sub-preset")?.value || "";
+      if (subId === "__new__") {
+        const nome = ($("#w-sub-new-nome")?.value || "").trim();
+        const componenti = [...document.querySelectorAll("#w-sub-new-rows .w-sub-row, #w-sub-new-rows .wiz-sub-row")].map(r => ({
+          name: r.querySelector(".w-sub-c-nome").value.trim(),
+          pct: parseFloat(r.querySelector(".w-sub-c-pct").value) || 0,
+        })).filter(c => c.name && c.pct > 0);
+        if (!nome || !componenti.length) {
+          setWizardStep(3);
+          throw new Error("Nuovo preset di substrato: inserisci un nome e almeno un componente con percentuale.");
+        }
+        const created = await api("/api/substrati", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ nome, note: ($("#w-sub-new-note")?.value || "").trim(), componenti }),
+        });
+        subId = created.preset.id;
+      }
+      if (subId) fd.append("substrato_id", subId);
+      const vasoId = ($("#w-coltivazione")?.value || "In Vaso") === "In Vaso" ? ($("#w-vaso-preset")?.value || "") : "";
+      if (vasoId) fd.append("vaso_id", vasoId);
+    }
     const r = await api("/api/piante", { method: "POST", body: fd });
     if (chosenKzId && chosenKzId !== "__none__") {
       try {

@@ -180,6 +180,40 @@ class Dati(unittest.TestCase):
         self.assertEqual(g["N"][4], 0)  # luglio: pausa minerale per le conifere
         self.assertGreater(g["N"][1], 0)
 
+    def test_creazione_con_preset_substrato_e_vaso(self):
+        sub = self.c.get("/api/substrati").json()["presets"][0]
+        vaso = next(v for v in self.c.get("/api/vasi-preset").json()["presets"] if v["larghezza"] == "19 cm")
+        md = "# Acer\n\n## 1. Tassonomia\n- **Specie:** Acer palmatum\n\n## 4. Substrato\n- **Miscela:** [Da definire]\n\n## 5. Coltivazione\n- **Modalità Coltivazione:** In Vaso\n"
+        r = self.c.post("/api/piante", data={"testo": md, "nome_file": "x", "substrato_id": sub["id"], "vaso_id": vaso["id"]})
+        self.assertEqual(r.status_code, 201, r.text)
+        txt = main._files()[r.json()["id"]].read_text(encoding="utf-8")
+        self.assertIn(sub["nome"], txt)
+        self.assertIn("Meshpot", txt)
+        self.assertEqual(txt.count("## Coltivazione"), 0)
+        r = self.c.post("/api/piante", data={"testo": md, "nome_file": "y", "substrato_id": "inesistente"})
+        self.assertEqual(r.status_code, 404)
+
+    def test_ricerca_botanica_online_prima_dell_archivio(self):
+        import json as _json
+        from unittest import mock
+        self.crea("Acer", "# Acer\n\n## 1. Tassonomia\n- **Specie:** Acer palmatum\n- **Famiglia:** FamigliaInventata\n- **Genere:** Acer\n")
+
+        def finto(path, **kw):
+            if path == "/species/match":
+                return {"matchType": "EXACT", "rank": "SPECIES", "kingdom": "Plantae", "usageKey": 1, "scientificName": "Acer palmatum Thunb.",
+                        "phylum": "Tracheophyta", "class": "Magnoliopsida", "family": "Sapindaceae", "genus": "Acer"}
+            return {"results": [{"vernacularName": "acero giapponese", "language": "ita"}, {"vernacularName": "Japanese maple", "language": "eng"}]}
+        with mock.patch.object(main, "_gbif_json", finto):
+            d = self.c.get("/api/botanica", params={"q": "Acer palmatum"}).json()
+        self.assertEqual(d["famiglia"], "Sapindaceae")
+        self.assertEqual(d["divisione"], "Magnoliophyta")
+        self.assertEqual(d["nome_volgare"], "Acero giapponese")
+        self.assertIn("GBIF", d["source"])
+        with mock.patch.object(main, "_gbif_json", side_effect=OSError("offline")):
+            d = self.c.get("/api/botanica", params={"q": "Pinus sylvestris"}).json()
+        self.assertEqual(d["genere"], "Pinus")
+        self.assertIn("offline", d["source"])
+
     def test_ogni_scheda_letta_poche_volte(self):
         for i in range(20):
             self.crea(f"Specie{i} Prova{i}")

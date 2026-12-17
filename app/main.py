@@ -61,7 +61,7 @@ MAX_FOTO = 30_000_000
 MAX_FOTO_PER_RICHIESTA = 40
 
 PIANTE_DIR.mkdir(parents=True, exist_ok=True)
-app = FastAPI(title="Bonsai Kazari", version="2.22.1")
+app = FastAPI(title="Bonsai Kazari", version="2.23.0")
 SCRITTURE = asyncio.Lock()
 
 
@@ -1310,33 +1310,115 @@ BOTANICAL_PROFILES: list[dict[str, str]] = [
 ]
 
 
-def _lookup_gbif_species(query: str) -> dict | None:
-    """Interroga l'API pubblica GBIF Species Match se disponibile online."""
+GBIF_API = "https://api.gbif.org/v1"
+GBIF_BACKBONE = "d7dddbf4-2cf0-4f39-9b2a-bb099caae36c"
+_CLASSI_DIVISIONE = {
+    "pinopsida": ("Pinophyta", "Conifera"),
+    "ginkgoopsida": ("Ginkgophyta", "Latifoglia"),
+    "cycadopsida": ("Cycadophyta", "Cicadacea"),
+    "gnetopsida": ("Gnetophyta", ""),
+    "magnoliopsida": ("Magnoliophyta", "Latifoglia"),
+    "liliopsida": ("Magnoliophyta", "Monocotiledone"),
+}
+
+
+def _gbif_json(path: str, **params) -> dict | list | None:
+    url = f"{GBIF_API}{path}" + ("?" + urllib.parse.urlencode(params) if params else "")
+    req = urllib.request.Request(url, headers={"User-Agent": "BonsaiKazari/2.23", "Accept": "application/json"})
+    with urllib.request.urlopen(req, timeout=6) as resp:
+        return json.loads(resp.read().decode("utf-8", errors="replace"))
+
+
+def _gbif_nomi_volgari(key) -> str:
+    """Nomi comuni italiani (in mancanza, inglesi) dal GBIF; massimo tre, senza doppioni."""
     try:
-        url = "https://api.gbif.org/v1/species/match?name=" + urllib.parse.quote(query.strip())
-        req = urllib.request.Request(url, headers={"User-Agent": "BonsaiKazari/2.10"})
-        with urllib.request.urlopen(req, timeout=4.5) as resp:
-            data = json.loads(resp.read().decode("utf-8", errors="replace"))
-        if not isinstance(data, dict) or data.get("matchType") in (None, "NONE"):
+        dati = _gbif_json(f"/species/{key}/vernacularNames", limit=200)
+    except Exception:
+        return ""
+    risultati = (dati or {}).get("results") if isinstance(dati, dict) else dati
+    per_lingua: dict[str, list[str]] = {"it": [], "en": []}
+    visti: set[str] = set()
+    for r in risultati or []:
+        nome = str(r.get("vernacularName") or "").strip()
+        lingua = str(r.get("language") or "").lower()[:3]
+        lk = "it" if lingua in ("ita", "it") else "en" if lingua in ("eng", "en") else None
+        if not nome or not lk or nome.lower() in visti:
+            continue
+        visti.add(nome.lower())
+        per_lingua[lk].append(nome[:1].upper() + nome[1:])
+    scelti = per_lingua["it"][:3] or per_lingua["en"][:2]
+    return " / ".join(scelti)
+
+
+def _gbif_record(d: dict, fonte: str) -> dict:
+    classe = str(d.get("class") or "").strip()
+    phylum = str(d.get("phylum") or "").strip()
+    divisione, categoria = _CLASSI_DIVISIONE.get(classe.lower(), (phylum, ""))
+    genere = str(d.get("genus") or "").strip()
+    if genere.lower() in GENERI_ACIDOFILE_LOOKUP:
+        categoria = "Latifoglia acidofila"
+    return {
+        "found": True,
+        "source": fonte,
+        "specie": str(d.get("scientificName") or d.get("canonicalName") or "").strip(),
+        "nome_volgare": "",
+        "divisione": divisione,
+        "famiglia": str(d.get("family") or "").strip(),
+        "genere": genere,
+        "categoria": categoria,
+    }
+
+
+def _lookup_gbif_species(query: str) -> dict | None:
+    """Database online gratuito GBIF (Backbone Taxonomy): nome scientifico o comune -> tassonomia + nomi volgari."""
+    q = query.strip()
+    try:
+        rec = None
+        key = None
+        m = _gbif_json("/species/match", name=q)
+        if isinstance(m, dict) and m.get("matchType") in ("EXACT", "FUZZY", "VARIANT") and m.get("rank") in (
+            "SPECIES", "SUBSPECIES", "VARIETY", "FORM", "CULTIVAR", "GENUS", "HYBRID"
+        ) and m.get("kingdom") == "Plantae":
+            rec, key = _gbif_record(m, "GBIF – Global Biodiversity Information Facility"), m.get("usageKey")
+        else:  # nome comune (es. "acero giapponese"): ricerca testuale
+            r = _gbif_json("/species/search", q=q, rank="SPECIES", datasetKey=GBIF_BACKBONE, status="ACCEPTED", limit=5)
+            hit = next((x for x in (r or {}).get("results", []) if x.get("kingdom") == "Plantae"), None)
+            if hit:
+                rec, key = _gbif_record(hit, "GBIF – Global Biodiversity Information Facility"), hit.get("key")
+        if not rec or not rec["specie"]:
             return None
-        sci = str(data.get("scientificName") or data.get("canonicalName") or query).strip()
-        phylum = str(data.get("phylum") or "").strip()
-        family = str(data.get("family") or "").strip()
-        genus = str(data.get("genus") or "").strip()
-        vernacular = str(data.get("vernacularName") or "").strip()
-        cat = "Conifera" if phylum.lower() == "pinophyta" else ("Latifoglia" if phylum.lower() == "magnoliophyta" else "")
-        return {
-            "found": True,
-            "source": "GBIF Backbone Taxonomy",
-            "specie": sci,
-            "nome_volgare": vernacular,
-            "divisione": phylum,
-            "famiglia": family,
-            "genere": genus,
-            "categoria": cat,
-        }
+        if key:
+            rec["nome_volgare"] = _gbif_nomi_volgari(key)
+        return rec
     except Exception:
         return None
+
+
+GENERI_ACIDOFILE_LOOKUP = {"rhododendron", "azalea", "camellia", "enkianthus", "stewartia", "vaccinium", "pieris", "kalmia", "gardenia"}
+
+
+def _profilo_atlante(raw: str) -> dict | None:
+    """Atlante interno (riserva offline): corrispondenza esatta, poi sui token, poi sul solo genere."""
+    low = raw.lower()
+    tokens = [t for t in re.split(r"[^a-z0-9]+", low) if len(t) >= 3]
+    trovato = None
+    for prof in BOTANICAL_PROFILES:
+        m_key = prof["match"].lower()
+        if m_key == low or m_key in low or low in m_key:
+            trovato = prof
+            break
+    if not trovato and len(tokens) >= 2:
+        for prof in BOTANICAL_PROFILES:
+            p_tokens = re.findall(r"[a-z0-9]+", prof["match"].lower())
+            if all(t in p_tokens for t in tokens[:2]):
+                trovato = prof
+                break
+    if not trovato:
+        trovato = next((p for p in BOTANICAL_PROFILES if tokens and tokens[0] == p["match"].split()[0].lower()), None)
+    if not trovato:
+        return None
+    return {"found": True, "source": "Atlante interno Bonsai Kazari (offline)",
+            **{k: trovato[k] for k in ("specie", "nome_volgare", "divisione", "famiglia", "genere", "categoria")}}
 
 
 @app.get("/api/botanica")
@@ -1344,98 +1426,26 @@ def cerca_botanica(q: str = ""):
     raw = (q or "").strip()
     if not raw:
         raise HTTPException(400, "Inserisci il nome scientifico o comune da cercare")
-    low = raw.lower()
-    tokens = [t for t in re.split(r"[^a-z0-9]+", low) if len(t) >= 3]
-
-    # 1. Cerca prima tra le schede già presenti in archivio
-    for pid, path in _files().items():
-        try:
-            d = _load(pid, path)
-            hay = f"{d.get('titolo', '')} {d.get('specie', '')} {d.get('nome_comune', '')}".lower()
-            if low in hay or (len(tokens) >= 2 and all(t in hay for t in tokens[:2])):
-                tax_sec = next(
-                    (s for s in (d.get("sezioni") or []) if "tassonom" in (s.get("title") or "").lower()),
-                    None,
-                )
-                kv = {}
-                for it in (tax_sec or {}).get("items") or []:
-                    if it.get("key") and it.get("value"):
-                        kv[it["key"].strip().lower()] = it["value"].strip()
-                if kv.get("famiglia") or kv.get("genere") or kv.get("divisione"):
-                    return {
-                        "found": True,
-                        "source": f"Archivio locale ({d.get('titolo')})",
-                        "specie": kv.get("specie") or d.get("specie") or raw,
-                        "nome_volgare": kv.get("nome volgare / soprannomi") or kv.get("nome volgare") or d.get("nome_comune") or "",
-                        "divisione": kv.get("divisione") or "",
-                        "famiglia": kv.get("famiglia") or "",
-                        "genere": kv.get("genere") or "",
-                        "categoria": kv.get("categoria") or d.get("categoria") or "",
-                    }
-        except Exception:
-            pass
-
-    # 2. Cerca nel dizionario botanico interno curato: prima match esatto/completo,
-    # poi match su tutti i token (es. "pinus" + "sylvestris"), infine match su singolo genere.
-    for prof in BOTANICAL_PROFILES:
-        m_key = prof["match"].lower()
-        if m_key == low or m_key in low or low in m_key:
-            return {
-                "found": True,
-                "source": "Atlante Botanico Bonsai Kazari",
-                "specie": prof["specie"],
-                "nome_volgare": prof["nome_volgare"],
-                "divisione": prof["divisione"],
-                "famiglia": prof["famiglia"],
-                "genere": prof["genere"],
-                "categoria": prof["categoria"],
-            }
-
-    if len(tokens) >= 2:
-        for prof in BOTANICAL_PROFILES:
-            p_tokens = re.findall(r"[a-z0-9]+", prof["match"].lower())
-            if all(t in p_tokens for t in tokens[:2]):
-                return {
-                    "found": True,
-                    "source": "Atlante Botanico Bonsai Kazari",
-                    "specie": prof["specie"],
-                    "nome_volgare": prof["nome_volgare"],
-                    "divisione": prof["divisione"],
-                    "famiglia": prof["famiglia"],
-                    "genere": prof["genere"],
-                    "categoria": prof["categoria"],
-                }
-
-    for prof in BOTANICAL_PROFILES:
-        p_genus = prof["match"].split()[0].lower()
-        if tokens and tokens[0] == p_genus:
-            return {
-                "found": True,
-                "source": "Atlante Botanico Bonsai Kazari",
-                "specie": prof["specie"],
-                "nome_volgare": prof["nome_volgare"],
-                "divisione": prof["divisione"],
-                "famiglia": prof["famiglia"],
-                "genere": prof["genere"],
-                "categoria": prof["categoria"],
-            }
-
-    # 3. Fallback online su GBIF Backbone Taxonomy
-    gbif_hit = _lookup_gbif_species(raw)
-    if gbif_hit:
-        return gbif_hit
-
-    # 4. Fallback minimo dedotto dal binomio latino (primo termine = Genere)
+    # 1. Database online GBIF; 2. atlante interno se offline o non trovato
+    hit = _lookup_gbif_species(raw)
+    if hit:
+        if not hit["nome_volgare"]:
+            atl = _profilo_atlante(raw)
+            if atl and atl["genere"].lower() == hit["genere"].lower():
+                hit["nome_volgare"] = atl["nome_volgare"]
+        return hit
+    atl = _profilo_atlante(raw)
+    if atl:
+        return atl
     parts = [p for p in re.split(r"\s+", raw) if p]
-    genus_guess = parts[0].capitalize() if parts else ""
     return {
         "found": False,
-        "source": "Deduzione nomenclatura",
+        "source": "Deduzione nomenclatura (nessuna fonte raggiungibile o nessun risultato)",
         "specie": raw,
         "nome_volgare": "",
         "divisione": "",
         "famiglia": "",
-        "genere": genus_guess,
+        "genere": parts[0].capitalize() if parts else "",
         "categoria": "",
     }
 
@@ -1777,6 +1787,8 @@ async def aggiungi(
     modificati: str | None = Form(None),
     sovrascrivi: bool = Form(False),
     kazari_id: str | None = Form(None),
+    substrato_id: str | None = Form(None),
+    vaso_id: str | None = Form(None),
 ):
     """Aggiunge una pianta da un file .md caricato oppure da testo incollato."""
     if file is not None and file.filename:
@@ -1817,7 +1829,22 @@ async def aggiungi(
     if target.exists() and not sovrascrivi:
         raise HTTPException(409, f"Esiste già una scheda '{target.name}'")
 
+    # preset scelti nella procedura guidata: verificati prima di scrivere la scheda
+    preset_sub = preset_vaso = None
+    if (substrato_id or "").strip():
+        preset_sub = next((x for x in _read_substrati_store()["presets"] if x["id"] == substrato_id.strip()), None)
+        if not preset_sub:
+            raise HTTPException(404, "Preset di substrato non trovato")
+    if (vaso_id or "").strip():
+        preset_vaso = next((x for x in _read_vasi_store()["presets"] if x["id"] == vaso_id.strip()), None)
+        if not preset_vaso:
+            raise HTTPException(404, "Preset di vaso non trovato")
+
     safe_write(target, md)
+    if preset_sub:
+        _apply_substrate_to_plant_file(target, preset_sub)
+    if preset_vaso:
+        _apply_vaso_preset_to_plant_file(target, preset_vaso)
     pid = next(i for i, p in _files().items() if p == target)
     gal.link(pid, pid)
     res = await _importa(pid, foto, modificati) if foto else None

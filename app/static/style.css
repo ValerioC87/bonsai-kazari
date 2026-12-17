@@ -2307,3 +2307,22 @@ dialog#day-dlg { width: min(860px, 96vw); }
 dialog#dlg { width: min(820px, 96vw); }
 dialog#int-edit-dlg { width: min(680px, 96vw); }
 dialog#dlg .modal input, dialog#dlg .modal select, dialog#dlg .modal textarea { max-width: 100%; box-sizing: border-box; }
+
+/* Barre di scorrimento in tinta con il tema scuro */
+* { scrollbar-width: thin; scrollbar-color: #3b3427 transparent; }
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb { background: #3b3427; border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }
+*::-webkit-scrollbar-thumb:hover { background: #5a4d36; background-clip: padding-box; border: 2px solid transparent; }
+*::-webkit-scrollbar-corner { background: transparent; }
+
+.wiz-sub-preview { margin: -4px 0 10px; }
+.wiz-sub-list { list-style: none; margin: 0; padding: 8px 12px; display: grid; gap: 4px; border: 1px solid var(--line, rgba(200,164,100,.16)); border-radius: 10px; background: rgba(255,255,255,.03); font-size: 13px; }
+.wiz-sub-list li { display: flex; justify-content: space-between; }
+.wiz-sub-new { border: 1px dashed var(--line-strong, rgba(200,164,100,.32)); border-radius: 12px; padding: 12px; margin-bottom: 12px; display: grid; gap: 8px; }
+.wiz-sub-rows { display: grid; gap: 6px; }
+.wiz-sub-row { display: grid; grid-template-columns: 1fr 80px 34px; gap: 6px; }
+.wiz-sub-foot { display: flex; justify-content: space-between; align-items: center; }
+.wiz-sub-row input[type=number] { width: 100%; padding: 9px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg-elev); color: var(--text); font: inherit; box-sizing: border-box; }
+.wiz-sub-row input[type=number]:focus, .wiz-sub-row input[type=text]:focus { border-color: var(--line-strong); outline: none; }
+.wiz-sub-row .tool { padding: 0; }
