@@ -206,6 +206,25 @@ def _parse_pipe_intervento(text: str) -> tuple[str, str, str] | None:
         return None
     return raw_date, tipo, desc
 
+PENDING_MARK = "⏳"
+
+
+def _split_stato(desc: str) -> tuple[str, bool]:
+    """Separa il segno ⏳ finale (intervento ancora da eseguire) dalla descrizione."""
+    d = (desc or "").strip()
+    if d.endswith(PENDING_MARK):
+        return d[: -len(PENDING_MARK)].rstrip(), True
+    return d, False
+
+
+def _riga_intervento(data_iso: str, tipo: str, descrizione: str, pianificato: bool) -> str:
+    tipo_clean = re.sub(r"[|\r\n]+", " ", tipo).strip()
+    desc_clean = re.sub(r"[\r\n]+", " ", descrizione).strip()
+    desc_clean, _ = _split_stato(desc_clean)
+    line = f"- **{data_iso.strip()} | {tipo_clean} |** {desc_clean}".rstrip()
+    return f"{line} {PENDING_MARK}" if pianificato else line
+
+
 def _intervento_uid(data_raw: str, tipo: str, dettaglio: str, occ: int = 0) -> str:
     sig = f"{data_raw.strip().lower()}|{tipo.strip().lower()}|{dettaglio.strip().lower()}|{occ}"
     return hashlib.sha1(sig.encode("utf-8")).hexdigest()[:12]
@@ -223,6 +242,7 @@ def _extract_user_interventi(sections: list[dict]) -> list[dict]:
             pipe = _parse_pipe_intervento(raw_clean)
             if pipe:
                 raw_date, tipo, desc = pipe
+                desc, pending = _split_stato(desc)
                 dates = _extract_iso_dates(raw_date, default_year=2027)
                 if not dates:
                     dates = _extract_iso_dates(f"{raw_date} {desc}", default_year=2027)
@@ -236,6 +256,7 @@ def _extract_user_interventi(sections: list[dict]) -> list[dict]:
                     "tipo": tipo,
                     "titolo": tipo,
                     "dettaglio": desc,
+                    "stato": "pianificato" if (pending or any(d > dt.date.today().isoformat() for d in dates)) else "eseguito",
                     "date": dates,
                     "mesi": months,
                     "periodo_mesi": _format_month_span(months),
@@ -258,6 +279,7 @@ def _extract_user_interventi(sections: list[dict]) -> list[dict]:
                 "tipo": voce_titolo,
                 "titolo": voce_titolo,
                 "dettaglio": voce_dettaglio,
+                "stato": "pianificato" if any(d > dt.date.today().isoformat() for d in dates) else "eseguito",
                 "date": dates,
                 "mesi": months,
                 "periodo_mesi": _format_month_span(months),
@@ -294,6 +316,7 @@ def _mutate_user_intervento_md(
         pipe = _parse_pipe_intervento(raw_clean)
         if pipe:
             raw_date, tipo, desc = pipe
+            desc, _p = _split_stato(desc)
             base_sig = f"{raw_date.strip().lower()}|{tipo.strip().lower()}|{desc.strip().lower()}"
             occ = seen_counts.get(base_sig, 0)
             seen_counts[base_sig] = occ + 1
@@ -330,11 +353,9 @@ def update_user_intervento_md(
     data_iso: str,
     tipo: str,
     descrizione: str,
+    pianificato: bool = False,
 ) -> tuple[str, bool]:
-    data_clean = data_iso.strip()
-    tipo_clean = re.sub(r"[|\r\n]+", " ", tipo).strip()
-    desc_clean = re.sub(r"[\r\n]+", " ", descrizione).strip()
-    formatted = f"- **{data_clean} | {tipo_clean} |** {desc_clean}".rstrip()
+    formatted = _riga_intervento(data_iso, tipo, descrizione, pianificato)
     return _mutate_user_intervento_md(md, uid, new_line=formatted)
 
 
@@ -342,12 +363,10 @@ def delete_user_intervento_md(md: str, uid: str) -> tuple[str, bool]:
     return _mutate_user_intervento_md(md, uid, new_line=None)
 
 
-def append_user_intervento_md(md: str, data_iso: str, tipo: str, descrizione: str) -> str:
-    """Inserisce un nuovo intervento in formato '- **AAAA-MM-GG | Tipo |** Descrizione' nella sezione Interventi."""
-    data_clean = data_iso.strip()
-    tipo_clean = re.sub(r"[|\r\n]+", " ", tipo).strip()
-    desc_clean = re.sub(r"[\r\n]+", " ", descrizione).strip()
-    new_line = f"- **{data_clean} | {tipo_clean} |** {desc_clean}".rstrip()
+def append_user_intervento_md(md: str, data_iso: str, tipo: str, descrizione: str, pianificato: bool = False) -> str:
+    """Inserisce un nuovo intervento in formato '- **AAAA-MM-GG | Tipo |** Descrizione' nella sezione Interventi.
+    Se `pianificato` la riga termina con ⏳ (ancora da eseguire)."""
+    new_line = _riga_intervento(data_iso, tipo, descrizione, pianificato)
 
     lines = md.replace("\r\n", "\n").split("\n")
     sec_start = None

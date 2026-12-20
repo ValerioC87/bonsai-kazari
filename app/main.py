@@ -61,7 +61,7 @@ MAX_FOTO = 30_000_000
 MAX_FOTO_PER_RICHIESTA = 40
 
 PIANTE_DIR.mkdir(parents=True, exist_ok=True)
-app = FastAPI(title="Bonsai Kazari", version="2.25.0")
+app = FastAPI(title="Bonsai Kazari", version="2.26.0")
 SCRITTURE = asyncio.Lock()
 
 
@@ -1444,6 +1444,9 @@ def _prossimi_per_pianta(records: list[dict]) -> dict[str, int]:
     conteggio = {r["id"]: 0 for r in records}
     for r in records:
         for it in r.get("interventi_utente") or []:
+            if it.get("stato") == "pianificato":
+                conteggio[r["id"]] += 1
+                continue
             for iso in it.get("date") or []:
                 try:
                     d = datetime.fromisoformat(iso).date()
@@ -1596,12 +1599,23 @@ async def aggiorna_sezione(pid: str, payload: dict):
     return {"ok": True}
 
 
+def _pianificato(stato: str, data_iso: str) -> bool:
+    """'pianificato' / 'eseguito' esplicito; se vuoto: pianificato solo se la data è futura."""
+    s = (stato or "").strip().lower()
+    if s in ("pianificato", "da_fare"):
+        return True
+    if s == "eseguito":
+        return False
+    return data_iso > datetime.now().date().isoformat()
+
+
 @app.post("/api/piante/{pid}/interventi", status_code=201)
 def aggiungi_intervento(
     pid: str,
     data: str = Form(...),
     tipo: str = Form(...),
     descrizione: str = Form(""),
+    stato: str = Form(""),
 ):
     _get(pid)
     data_str = data.strip()
@@ -1612,7 +1626,7 @@ def aggiungi_intervento(
         raise HTTPException(400, "Seleziona il tipo di intervento")
     path = _files()[pid]
     old_md = path.read_text(encoding="utf-8", errors="replace")
-    updated_md = append_user_intervento_md(old_md, data_str, tipo_str, descrizione)
+    updated_md = append_user_intervento_md(old_md, data_str, tipo_str, descrizione, _pianificato(stato, data_str))
     safe_write(path, updated_md)
     return {"ok": True}
 
@@ -1624,6 +1638,7 @@ def modifica_intervento(
     data: str = Form(...),
     tipo: str = Form(...),
     descrizione: str = Form(""),
+    stato: str = Form(""),
 ):
     _get(pid)
     data_str = data.strip()
@@ -1634,7 +1649,7 @@ def modifica_intervento(
         raise HTTPException(400, "Seleziona il tipo di intervento")
     path = _files()[pid]
     old_md = path.read_text(encoding="utf-8", errors="replace")
-    updated_md, ok = update_user_intervento_md(old_md, uid.strip(), data_str, tipo_str, descrizione)
+    updated_md, ok = update_user_intervento_md(old_md, uid.strip(), data_str, tipo_str, descrizione, _pianificato(stato, data_str))
     if not ok:
         raise HTTPException(404, "Intervento non trovato nella scheda Markdown")
     safe_write(path, updated_md)
@@ -2004,6 +2019,7 @@ def aggiungi_intervento_batch(
     tipo: str = Form(...),
     descrizione: str = Form(""),
     pianta_ids: str = Form(...),
+    stato: str = Form(""),
 ):
     data_str = data.strip()
     if not re.fullmatch(r"20\d{2}-\d{2}-\d{2}", data_str):
@@ -2026,7 +2042,7 @@ def aggiungi_intervento_batch(
             continue
         path = files_map[pid]
         old_md = path.read_text(encoding="utf-8", errors="replace")
-        updated_md = append_user_intervento_md(old_md, data_str, tipo_str, descrizione)
+        updated_md = append_user_intervento_md(old_md, data_str, tipo_str, descrizione, _pianificato(stato, data_str))
         safe_write(path, updated_md)
         updated_ids.append(pid)
 

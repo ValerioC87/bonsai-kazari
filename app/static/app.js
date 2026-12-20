@@ -37,7 +37,10 @@ function buildInterventoOptionsHtml(selectedTipo = "") {
 
 let onInterventoMutatedCallback = null;
 
-function openEditInterventoModal({ pid, uid, piantaTitolo, dataIso, tipo, descrizione, onSaved }) {
+let intEditStato = "";
+let globalIntPage = 0;
+function openEditInterventoModal({ pid, uid, piantaTitolo, dataIso, tipo, descrizione, stato, onSaved }) {
+  intEditStato = stato || "";
   const dlg = $("#int-edit-dlg");
   if (!dlg) return;
   $("#int-edit-pid").value = pid || "";
@@ -84,6 +87,7 @@ async function handleDeleteIntervento({ pid, uid, tipo, onDeleted }) {
     fd.append("data", $("#int-edit-date")?.value || "");
     fd.append("tipo", $("#int-edit-tipo")?.value || "");
     fd.append("descrizione", $("#int-edit-desc")?.value || "");
+    if (intEditStato) fd.append("stato", intEditStato);
     try {
       await api(`/api/piante/${encodeURIComponent(pid)}/interventi/${encodeURIComponent(uid)}`, {
         method: "PUT",
@@ -100,6 +104,78 @@ async function handleDeleteIntervento({ pid, uid, tipo, onDeleted }) {
     }
   });
 })();
+
+// ---- Stato degli interventi: da eseguire / scaduto / eseguito ----
+function intStato(it) {
+  const d = (it.date && it.date[0]) || it.data_raw || "";
+  const oggi = toIsoDay(CURRENT_YEAR, CURRENT_MONTH, now.getDate());
+  if (it.stato !== "pianificato") return "eseguito";
+  return d && d < oggi ? "scaduto" : "pianificato";
+}
+
+async function putInterventoStato({ pid, uid, dataIso, tipo, descrizione, stato }) {
+  const fd = new FormData();
+  fd.append("data", dataIso);
+  fd.append("tipo", tipo);
+  fd.append("descrizione", descrizione || "");
+  fd.append("stato", stato);
+  await api(`/api/piante/${encodeURIComponent(pid)}/interventi/${encodeURIComponent(uid)}`, { method: "PUT", body: fd });
+  calCache = null;
+}
+
+async function segnaEseguito(d, onDone) {
+  try {
+    const oggi = toIsoDay(CURRENT_YEAR, CURRENT_MONTH, now.getDate());
+    await putInterventoStato({ ...d, dataIso: d.dataIso > oggi ? oggi : d.dataIso, stato: "eseguito" });
+    toast("Intervento segnato come eseguito", 2500);
+    if (typeof onDone === "function") await onDone();
+  } catch (err) { toast("Errore: " + err.message, 5000); }
+}
+
+let posponiCtx = null;
+function apriPosponi(d, onDone) {
+  const dlg = $("#int-pos-dlg");
+  if (!dlg) return;
+  posponiCtx = { d, onDone };
+  $("#int-pos-dlg-info").textContent = `${d.tipo}${d.piantaTitolo ? " · " + d.piantaTitolo : ""} — data attuale ${d.dataIso}`;
+  const oggi = toIsoDay(CURRENT_YEAR, CURRENT_MONTH, now.getDate());
+  const inp = $("#int-pos-date");
+  inp.value = d.dataIso > oggi ? d.dataIso : oggi;
+  inp.min = oggi;
+  if (!dlg.open) dlg.showModal();
+}
+(() => {
+  const dlg = $("#int-pos-dlg");
+  $("#int-pos-dlg-close")?.addEventListener("click", () => dlg?.close());
+  $("#int-pos-cancel")?.addEventListener("click", () => dlg?.close());
+  $("#int-pos-dlg-form")?.addEventListener("submit", async e => {
+    e.preventDefault();
+    if (!posponiCtx) return;
+    const { d, onDone } = posponiCtx;
+    try {
+      await putInterventoStato({ ...d, dataIso: $("#int-pos-date").value, stato: "pianificato" });
+      dlg.close();
+      toast("Intervento posposto", 2500);
+      if (typeof onDone === "function") await onDone();
+    } catch (err) { toast("Errore: " + err.message, 5000); }
+  });
+})();
+
+// Pulsanti ✔ Eseguito / ⏭ Posponi, comuni a tutte le liste
+const ICON_CHECK = `<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const ICON_FWD = `<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M4 6l8 6-8 6V6zM13 6l8 6-8 6V6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>`;
+function statoButtonsHtml(it, ctx) {
+  if (!it.uid || intStato(it) === "eseguito") return "";
+  const dataIso = (it.date && it.date[0]) || it.data_raw || "";
+  const attrs = `data-pid="${esc(ctx.pid)}" data-uid="${esc(it.uid)}" data-date="${esc(dataIso)}" data-tipo="${esc(it.tipo || it.titolo || "")}" data-desc="${esc(it.dettaglio || "")}" data-plant="${esc(ctx.plant || "")}"`;
+  return `<button type="button" class="icon-edit-btn int-act-done" ${attrs} title="Segna come eseguito" aria-label="Eseguito">${ICON_CHECK}</button>
+    <button type="button" class="icon-edit-btn int-act-pos" ${attrs} title="Posponi" aria-label="Posponi">${ICON_FWD}</button>`;
+}
+function bindStatoButtons(root, onDone) {
+  const dati = b => ({ pid: b.dataset.pid, uid: b.dataset.uid, dataIso: b.dataset.date, tipo: b.dataset.tipo, descrizione: b.dataset.desc, piantaTitolo: b.dataset.plant });
+  root.querySelectorAll(".int-act-done").forEach(b => { b.onclick = () => segnaEseguito(dati(b), onDone); });
+  root.querySelectorAll(".int-act-pos").forEach(b => { b.onclick = () => apriPosponi(dati(b), onDone); });
+}
 
 let cache = [];
 let kazariStore = { active_id: "shohin-kazari", kazari: [] };
@@ -860,7 +936,8 @@ function renderGroupedInterventiList(list, isPlanned) {
     if (!it.uid) return "";
     const isoDt = (it.date && it.date[0]) || it.data_raw || "";
     return `<span class="int-row-actions">
-      <button type="button" class="icon-edit-btn int-act-edit" data-uid="${esc(it.uid)}" data-date="${esc(isoDt)}" data-tipo="${esc(it.tipo || it.titolo || "")}" data-desc="${esc(it.dettaglio || "")}" title="Modifica intervento" aria-label="Modifica intervento">✎</button>
+      ${statoButtonsHtml(it, intPlantCtx)}
+      <button type="button" class="icon-edit-btn int-act-edit" data-stato="${intStato(it) === "eseguito" ? "eseguito" : "pianificato"}" data-uid="${esc(it.uid)}" data-date="${esc(isoDt)}" data-tipo="${esc(it.tipo || it.titolo || "")}" data-desc="${esc(it.dettaglio || "")}" title="Modifica intervento" aria-label="Modifica intervento">✎</button>
       <button type="button" class="icon-edit-btn int-act-del" data-uid="${esc(it.uid)}" data-tipo="${esc(it.tipo || it.titolo || "")}" title="Elimina intervento" aria-label="Elimina intervento">🗑</button>
     </span>`;
   };
@@ -905,16 +982,17 @@ function renderGroupedInterventiList(list, isPlanned) {
   }).join("")}</ul>`;
 }
 
+let intPlantCtx = { pid: "", plant: "" };
 function plantUserInterventionsSection(p) {
   const items = Array.isArray(p.interventi_utente) ? p.interventi_utente : [];
   const todayIso = toIsoDay(CURRENT_YEAR, CURRENT_MONTH, now.getDate());
   const planned = [];
   const done = [];
   items.forEach(it => {
-    const refDate = (it.date && it.date[0]) || it.data_raw || "";
-    if (refDate && refDate > todayIso) planned.push(it);
+    if (intStato(it) !== "eseguito") planned.push(it);
     else done.push(it);
   });
+  intPlantCtx = { pid: p.id, plant: p.titolo };
 
   const optionsHtml = INTERVENTO_GROUPS.map(g =>
     `<optgroup label="${esc(g.group)}">${g.items.map(opt => `<option value="${esc(opt)}">${esc(opt)}</option>`).join("")}</optgroup>`
@@ -4323,10 +4401,12 @@ async function renderDetail(id) {
         dataIso: btn.dataset.date,
         tipo: btn.dataset.tipo,
         descrizione: btn.dataset.desc,
+        stato: btn.dataset.stato,
         onSaved: async () => { await refreshDetail(); },
       });
     };
   });
+  bindStatoButtons(view.querySelector("#user-interventi-sec") || view, async () => { await refreshDetail(); });
   view.querySelectorAll("#user-interventi-sec .int-act-del").forEach(btn => {
     btn.onclick = () => {
       handleDeleteIntervento({
@@ -4675,43 +4755,56 @@ async function renderGlobalInterventi() {
   }
   allEntries.sort((a, b) => (b.refDate || "").localeCompare(a.refDate || ""));
 
-  const plannedAll = allEntries.filter(x => x.refDate && x.refDate > todayIso);
-  const doneAll = allEntries.filter(x => !x.refDate || x.refDate <= todayIso);
+  const oggiIso = todayIso;
+  const pendingAll = allEntries.filter(x => intStato(x) !== "eseguito").sort((x, y) => (x.refDate || "").localeCompare(y.refDate || ""));
+  const doneAll = allEntries.filter(x => intStato(x) === "eseguito");
+  const ordered = [...pendingAll, ...doneAll];
+  const PAGE_SIZE = 10;
+  const pages = Math.max(1, Math.ceil(ordered.length / PAGE_SIZE));
+  if (globalIntPage >= pages) globalIntPage = pages - 1;
+  if (globalIntPage < 0) globalIntPage = 0;
+  const pageItems = ordered.slice(globalIntPage * PAGE_SIZE, (globalIntPage + 1) * PAGE_SIZE);
 
-  const renderGlobalEntryCard = (it, isPlanned) => {
+  const renderGlobalRow = (it) => {
     const dtLabel = it.data_raw || it.refDate || "Data n/d";
     const descText = it.dettaglio || it.descrizione || "";
     const isoDt = (it.date && it.date[0]) || it.data_raw || "";
+    const stato = intStato(it);
+    const statoLbl = stato === "scaduto" ? "Scaduto" : stato === "pianificato" ? "Da eseguire" : "Eseguito";
+    const tipoTxt = (it.tipo || it.titolo || "").trim();
+    const showTipo = tipoTxt && tipoTxt !== String(dtLabel).trim();
     const actionsHtml = it.uid
       ? `<span class="int-row-actions">
+          ${statoButtonsHtml(it, { pid: it.pianta_id, plant: it.pianta_titolo })}
           <button type="button" class="icon-edit-btn gint-act-edit"
-            data-pid="${esc(it.pianta_id)}"
-            data-uid="${esc(it.uid)}"
-            data-plant="${esc(it.pianta_titolo)}"
-            data-date="${esc(isoDt)}"
-            data-tipo="${esc(it.tipo || it.titolo || "")}"
-            data-desc="${esc(descText)}"
+            data-pid="${esc(it.pianta_id)}" data-uid="${esc(it.uid)}" data-plant="${esc(it.pianta_titolo)}"
+            data-date="${esc(isoDt)}" data-tipo="${esc(tipoTxt)}" data-desc="${esc(descText)}"
+            data-stato="${stato === "eseguito" ? "eseguito" : "pianificato"}"
             title="Modifica intervento" aria-label="Modifica intervento">✎</button>
           <button type="button" class="icon-edit-btn gint-act-del"
-            data-pid="${esc(it.pianta_id)}"
-            data-uid="${esc(it.uid)}"
-            data-tipo="${esc(it.tipo || it.titolo || "")}"
+            data-pid="${esc(it.pianta_id)}" data-uid="${esc(it.uid)}" data-tipo="${esc(tipoTxt)}"
             title="Elimina intervento" aria-label="Elimina intervento">🗑</button>
         </span>`
       : "";
-    const tipoTxt = (it.tipo || it.titolo || "").trim();
-    const showTipo = tipoTxt && tipoTxt !== String(dtLabel).trim();
-    return `<article class="int-item int-collapsible${isPlanned ? " is-planned" : ""}">
-      <div class="int-item-top"${descText ? ' data-int-toggle tabindex="0" role="button" aria-expanded="false"' : ""}>
-        <span class="int-date">${esc(dtLabel)}</span>
-        <a class="int-plant-link" href="#/pianta/${esc(it.pianta_id)}">${esc(it.pianta_titolo)}</a>
-        ${showTipo ? `<span class="int-tipo-badge">${esc(tipoTxt)}</span>` : ""}
-        ${actionsHtml}
-        ${descText ? `<span class="int-chevron" aria-hidden="true">▾</span>` : ""}
-      </div>
-      ${descText ? `<p class="int-desc" hidden>${esc(descText)}</p>` : ""}
-    </article>`;
+    return `<tbody class="int-collapsible int-trow is-${stato}">
+      <tr${descText ? ' class="int-toggle-row" data-int-toggle tabindex="0" role="button" aria-expanded="false"' : ""}>
+        <td class="c-date">${esc(dtLabel)}</td>
+        <td class="c-plant"><a class="int-plant-link" href="#/pianta/${esc(it.pianta_id)}">${esc(it.pianta_titolo)}</a></td>
+        <td class="c-tipo">${showTipo ? esc(tipoTxt) : "—"}</td>
+        <td class="c-stato"><span class="stato-pill is-${stato}">${statoLbl}</span></td>
+        <td class="c-act">${actionsHtml}${descText ? `<span class="int-chevron" aria-hidden="true">▾</span>` : ""}</td>
+      </tr>
+      ${descText ? `<tr class="int-desc-row" hidden><td colspan="5" class="int-desc">${esc(descText)}</td></tr>` : ""}
+    </tbody>`;
   };
+
+  const pagerHtml = pages > 1
+    ? `<div class="int-pager">
+        <button type="button" class="ghost" id="gint-prev"${globalIntPage === 0 ? " disabled" : ""}>‹ Precedente</button>
+        <span>Pagina ${globalIntPage + 1} di ${pages}</span>
+        <button type="button" class="ghost" id="gint-next"${globalIntPage >= pages - 1 ? " disabled" : ""}>Successiva ›</button>
+      </div>`
+    : "";
 
   const kzFilterOpts = [
     `<option value="all"${globalIntKazariFilter === "all" ? " selected" : ""}>Tutti gli esemplari (${cache.length})</option>`,
@@ -4734,8 +4827,10 @@ async function renderGlobalInterventi() {
     : `<p class="hint" style="padding:10px">Nessuna pianta corrisponde al filtro attivo.</p>`;
 
   const historyHtml = allEntries.length
-    ? `${plannedAll.length ? `<div class="int-subhead">Pianificati (${plannedAll.length})</div><div class="int-stack">${plannedAll.map(x => renderGlobalEntryCard(x, true)).join("")}</div>` : ""}
-       ${doneAll.length ? `<div class="int-subhead">Eseguiti (${doneAll.length})</div><div class="int-stack">${doneAll.map(x => renderGlobalEntryCard(x, false)).join("")}</div>` : ""}`
+    ? `<table class="int-table">
+        <thead><tr><th>Data</th><th>Pianta</th><th>Intervento</th><th>Stato</th><th></th></tr></thead>
+        ${pageItems.map(renderGlobalRow).join("")}
+      </table>${pagerHtml}`
     : `<div class="g-empty">Nessun intervento registrato nelle schede della collezione.</div>`;
 
   view.innerHTML = `
@@ -4812,8 +4907,8 @@ async function renderGlobalInterventi() {
 
       <section class="card sec">
         <div class="gal-head" style="margin-bottom:10px">
-          <h3 style="border:0;padding:0;margin:0">Storico Interventi Collezione</h3>
-          <span class="act-count">${allEntries.length} totali</span>
+          <h3 style="border:0;padding:0;margin:0">Storico Interventi</h3>
+          <span class="act-count">${pendingAll.length} da eseguire · ${doneAll.length} eseguiti</span>
         </div>
         <div class="int-list-wrap">${historyHtml}</div>
       </section>
@@ -4940,6 +5035,7 @@ async function renderGlobalInterventi() {
         dataIso: btn.dataset.date,
         tipo: btn.dataset.tipo,
         descrizione: btn.dataset.desc,
+        stato: btn.dataset.stato,
         onSaved: async () => {
           await loadKazariAndPlants();
           await renderGlobalInterventi();
@@ -4947,6 +5043,10 @@ async function renderGlobalInterventi() {
       });
     };
   });
+
+  bindStatoButtons(view, async () => { await loadKazariAndPlants(); await renderGlobalInterventi(); });
+  $("#gint-prev")?.addEventListener("click", () => { globalIntPage--; renderGlobalInterventi(); });
+  $("#gint-next")?.addEventListener("click", () => { globalIntPage++; renderGlobalInterventi(); });
 
   view.querySelectorAll(".gint-act-del").forEach(btn => {
     btn.onclick = () => {
@@ -6488,7 +6588,7 @@ route();
 // Righe interventi comprimibili: la descrizione compare solo da espansa
 function toggleIntRow(head) {
   const row = head.closest(".int-collapsible");
-  const desc = row && row.querySelector(":scope > .int-desc, :scope > .act-item-main > .int-desc");
+  const desc = row && row.querySelector(":scope > .int-desc, :scope > .act-item-main > .int-desc, :scope > .int-desc-row");
   if (!desc) return;
   const open = desc.hidden;
   desc.hidden = !open;

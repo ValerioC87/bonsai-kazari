@@ -226,6 +226,24 @@ class Dati(unittest.TestCase):
         r = self.c.get("/api/piante").json()
         self.assertEqual(r["totale"], 0)
 
+    def test_stato_interventi_eseguito_e_posponi(self):
+        pid = self.crea("Acer Palmatum", scheda("Acer palmatum"))
+        self.c.post(f"/api/piante/{pid}/interventi", data={"data": "2026-01-10", "tipo": "Potatura", "descrizione": "x", "stato": "pianificato"})
+        self.c.post(f"/api/piante/{pid}/interventi", data={"data": "2026-01-05", "tipo": "Filatura", "descrizione": "y"})
+        def lista():
+            return {i["tipo"]: i for i in self.c.get("/api/piante").json()["piante"][0]["interventi_utente"]}
+        l = lista()
+        self.assertEqual(l["Potatura"]["stato"], "pianificato")  # scaduto, ma non eseguito
+        self.assertEqual(l["Filatura"]["stato"], "eseguito")
+        self.assertEqual(l["Potatura"]["dettaglio"], "x")
+        uid = l["Potatura"]["uid"]
+        r = self.c.put(f"/api/piante/{pid}/interventi/{uid}", data={"data": "2099-02-01", "tipo": "Potatura", "descrizione": "x", "stato": "pianificato"})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(lista()["Potatura"]["date"], ["2099-02-01"])
+        uid = lista()["Potatura"]["uid"]
+        self.c.put(f"/api/piante/{pid}/interventi/{uid}", data={"data": "2026-01-12", "tipo": "Potatura", "descrizione": "x", "stato": "eseguito"})
+        self.assertEqual(lista()["Potatura"]["stato"], "eseguito")
+
     def test_ogni_scheda_letta_poche_volte(self):
         for i in range(20):
             self.crea(f"Specie{i} Prova{i}")

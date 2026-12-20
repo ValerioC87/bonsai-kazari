@@ -1,5 +1,14 @@
 # Novità
 
+## 2.26.0
+- **Storico Interventi** (rinominato) ora è una tabella allineata: Data · Pianta · Intervento · Stato · Azioni; la descrizione si apre cliccando la riga.
+- **Stato degli interventi:** non vengono più considerati "eseguiti" solo perché la data è passata. Un intervento pianificato resta "Da eseguire" (o "Scaduto" se la data è passata) finché non lo confermi. Nel Markdown è segnato con ⏳ a fine riga; le righe già presenti senza segno restano "Eseguito".
+- **Nuovi pulsanti** ✔ Eseguito (se la data era futura, la porta a oggi) e ⏭ Posponi (finestra per scegliere la nuova data), sia nello Storico sia nella scheda pianta.
+- Gli interventi futuri inseriti dal modulo nascono "Da eseguire"; quelli con data odierna o passata nascono "Eseguiti". Modificare un intervento ne mantiene lo stato.
+- **Paginazione:** massimo 10 interventi per pagina, con Precedente / Successiva. In cima i da eseguire.
+- Il contatore in home conta anche gli interventi scaduti non eseguiti.
+
+
 ## 2.25.0
 - **Interventi più leggibili:** ogni riga mostra ora Data → Nome pianta → Tipo di intervento; la descrizione compare solo espandendo la riga (clic o freccia ▾). Vale sia per lo Storico Interventi Collezione sia per l'elenco dentro la scheda.
 - Risolta la data ripetuta due volte nelle righe senza tipo.

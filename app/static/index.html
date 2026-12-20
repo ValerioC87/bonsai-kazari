@@ -82,7 +82,7 @@
       <span>Strumenti</span>
     </a>
   </nav>
-  <div class="ver">Archivio Privato<br><span>Bonsai Kazari · v2.25.0</span></div>
+  <div class="ver">Archivio Privato<br><span>Bonsai Kazari · v2.26.0</span></div>
 </aside>
 
 <main>
@@ -120,6 +120,25 @@
     <div class="actions" style="margin-top:14px;justify-content:flex-end">
       <button type="button" class="ghost" id="int-edit-cancel">Annulla</button>
       <button type="submit" class="primary">Salva modifiche</button>
+    </div>
+  </form>
+  </div>
+</dialog>
+
+<dialog id="int-pos-dlg" aria-labelledby="int-pos-dlg-title">
+  <div class="modal">
+  <form method="dialog" class="modal-card" id="int-pos-dlg-form">
+    <div class="modal-head">
+      <h3 id="int-pos-dlg-title">Posponi intervento</h3>
+      <button type="button" class="icon-edit-btn" id="int-pos-dlg-close" aria-label="Chiudi">✕</button>
+    </div>
+    <p class="sub" id="int-pos-dlg-info" style="margin:0 0 10px"></p>
+    <label class="fld">Nuova data
+      <input type="date" id="int-pos-date" required>
+    </label>
+    <div class="actions" style="margin-top:14px;justify-content:flex-end">
+      <button type="button" class="ghost" id="int-pos-cancel">Annulla</button>
+      <button type="submit" class="primary">Posponi</button>
     </div>
   </form>
   </div>

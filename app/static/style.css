@@ -2343,3 +2343,33 @@ dialog#dlg .modal input, dialog#dlg .modal select, dialog#dlg .modal textarea { 
 .int-chevron { color: var(--ink-soft, #b8ad98); transition: transform .15s; margin-left: 2px; }
 .int-collapsible.is-open .int-chevron { transform: rotate(180deg); }
 .int-collapsible .int-desc { margin: 8px 0 0; }
+
+/* v2.26.0 Storico interventi in tabella allineata, con stato e paginazione */
+dialog#int-pos-dlg { width: min(440px, 96vw); }
+.int-table { width: 100%; border-collapse: collapse; }
+.int-table thead th {
+  text-align: left; font-size: 0.72rem; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--ink-soft, #b8ad98); padding: 6px 10px; border-bottom: 1px solid rgba(212, 180, 117, 0.2);
+}
+.int-table td { padding: 8px 10px; vertical-align: middle; }
+.int-trow > tr:first-child { border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+.int-trow .int-toggle-row { cursor: pointer; }
+.int-trow .int-toggle-row:hover td { background: rgba(212, 180, 117, 0.06); }
+.int-trow .c-date { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.int-trow .c-act { text-align: right; white-space: nowrap; }
+.int-trow .c-act .int-row-actions { margin-left: 0; }
+.int-trow .c-act .int-chevron { margin-left: 8px; display: inline-block; }
+.int-trow .int-plant-link { margin: 0; display: inline-block; }
+.int-trow .int-desc { padding: 6px 10px 12px 10px; color: var(--text, #e8e0d0); border-bottom: 1px solid rgba(255,255,255,0.06); }
+.stato-pill { display: inline-block; font-size: 0.78rem; padding: 2px 9px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.14); color: var(--ink-soft, #b8ad98); }
+.stato-pill.is-pianificato { color: #9fd3a1; border-color: rgba(159, 211, 161, 0.4); }
+.stato-pill.is-scaduto { color: #f2a07b; border-color: rgba(242, 160, 123, 0.5); background: rgba(242, 160, 123, 0.08); }
+.int-act-done:hover { color: #9fd3a1; border-color: rgba(159, 211, 161, 0.6); }
+.int-act-pos:hover { color: #e6c27a; }
+.int-pager { display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: 14px; color: var(--ink-soft, #b8ad98); font-size: 0.9rem; }
+.int-pager button[disabled] { opacity: .4; cursor: default; }
+@media (max-width: 720px) {
+  .int-table thead { display: none; }
+  .int-trow > tr:first-child { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 8px 0; }
+  .int-trow .c-act { grid-column: 1 / -1; text-align: left; }
+}
