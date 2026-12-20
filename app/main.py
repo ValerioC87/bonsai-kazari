@@ -61,7 +61,7 @@ MAX_FOTO = 30_000_000
 MAX_FOTO_PER_RICHIESTA = 40
 
 PIANTE_DIR.mkdir(parents=True, exist_ok=True)
-app = FastAPI(title="Bonsai Kazari", version="2.26.0")
+app = FastAPI(title="Bonsai Kazari", version="2.27.0")
 SCRITTURE = asyncio.Lock()
 
 
@@ -1437,41 +1437,9 @@ def cerca_botanica(q: str = ""):
     }
 
 
-def _prossimi_per_pianta(records: list[dict]) -> dict[str, int]:
-    """Interventi in programma (da oggi in poi) per ogni pianta: date future scritte nella scheda
-    più le concimazioni del protocollo ChemTL che riguardano la pianta (esclusi i turni da saltare)."""
-    oggi = datetime.now().date()
-    conteggio = {r["id"]: 0 for r in records}
-    for r in records:
-        for it in r.get("interventi_utente") or []:
-            if it.get("stato") == "pianificato":
-                conteggio[r["id"]] += 1
-                continue
-            for iso in it.get("date") or []:
-                try:
-                    d = datetime.fromisoformat(iso).date()
-                except ValueError:
-                    continue
-                if d > oggi:
-                    conteggio[r["id"]] += 1
-    md, _ = _find_aux_md("chemtl", "prontuario", "fertirrigazione", latest=True)
-    if md and is_protocollo_per_gruppo(md):
-        for e in assegna_protocollo(parse_protocollo_gruppi(md), records):
-            try:
-                d = datetime.fromisoformat(e["data"]).date()
-            except ValueError:
-                continue
-            if d >= oggi:
-                for p in e["piante"]:
-                    if not p.get("salta") and p["id"] in conteggio:
-                        conteggio[p["id"]] += 1
-    return conteggio
-
-
 @app.get("/api/piante")
 def elenco():
     records = [_load(pid, path) for pid, path in _files().items()]
-    prossimi = _prossimi_per_pianta(records)
     piante = []
     for d in records:
         item = {
@@ -1481,7 +1449,6 @@ def elenco():
                 "specie", "categoria", "stile", "prossimo_intervento", "interventi_utente", "valido",
             )
         }
-        item["n_prossimi"] = prossimi.get(d["id"], 0)
         piante.append(item)
     return {"totale": len(piante), "piante": piante}
 
@@ -1512,7 +1479,7 @@ def _protocollo_pianta(plant: dict, all_records: list[dict]) -> dict | None:
         miei = [e | {"salta": bool(next((p for p in e["piante"] if p["id"] == plant["id"]), {}).get("salta"))} for e in tutti]
         out["grafico"] = profilo_nutrizionale(miei, md)
         eventi = [e for e in tutti if e["data"] >= oggi]
-        for e in eventi[:4]:
+        for e in eventi:
             mia = next((p for p in e["piante"] if p["id"] == plant["id"]), {})
             out["prossimi"].append({k: e[k] for k in ("data", "titolo", "dettaglio")} | {"salta": bool(mia.get("salta"))})
     return out

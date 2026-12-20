@@ -327,7 +327,6 @@ async function renderList() {
     ? cache.filter(p => (activeKz.piante_ids || []).includes(p.id))
     : cache;
 
-  const withNext = basePool.filter(p => (p.n_prossimi || 0) > 0).length;
   const featured = basePool.find(p => p.foto) || cache.find(p => p.foto);
   const heroBg = featured ? `style="--hero-img:url('${largeUrl(featured)}')"` : "";
 
@@ -367,8 +366,6 @@ async function renderList() {
       </div>
       <div class="stats">
         <div class="stat">${ICONS.tree}<div><b>${basePool.length}</b><small>Esemplari</small></div></div>
-        <span class="sep"></span>
-        <div class="stat">${ICONS.calendar}<div><b>${withNext}</b><small>Esemplari con interventi pianificati</small></div></div>
       </div>
     </div>
 
@@ -949,7 +946,7 @@ function renderGroupedInterventiList(list, isPlanned) {
         <div class="act-item-main">
           <div class="act-item-top"${it.dettaglio ? ' data-int-toggle tabindex="0" role="button" aria-expanded="false"' : ""}>
             ${grp.dateLbl ? `<span class="tag ${isPlanned ? "ok" : ""}">${esc(grp.dateLbl)}</span>` : ""}
-            <strong>${md(it.tipo || it.titolo)}</strong>
+            <strong>${md(it.tipo || it.titolo)}</strong>${it.protocollo ? '<span class="tag">Protocollo</span>' : ""}
             ${actionBtns(it)}
             ${it.dettaglio ? `<span class="int-chevron" aria-hidden="true">▾</span>` : ""}
           </div>
@@ -961,7 +958,7 @@ function renderGroupedInterventiList(list, isPlanned) {
     const subRows = grp.items.map(it => `
       <div class="day-group-entry int-collapsible">
         <div class="act-item-top"${it.dettaglio ? ' data-int-toggle tabindex="0" role="button" aria-expanded="false"' : ""}>
-          <strong>${md(it.tipo || it.titolo)}</strong>
+          <strong>${md(it.tipo || it.titolo)}</strong>${it.protocollo ? '<span class="tag">Protocollo</span>' : ""}
           ${actionBtns(it)}
           ${it.dettaglio ? `<span class="int-chevron" aria-hidden="true">▾</span>` : ""}
         </div>
@@ -983,6 +980,7 @@ function renderGroupedInterventiList(list, isPlanned) {
 }
 
 let intPlantCtx = { pid: "", plant: "" };
+let intShowAllPlanned = { pid: "", all: false };
 function plantUserInterventionsSection(p) {
   const items = Array.isArray(p.interventi_utente) ? p.interventi_utente : [];
   const todayIso = toIsoDay(CURRENT_YEAR, CURRENT_MONTH, now.getDate());
@@ -992,14 +990,28 @@ function plantUserInterventionsSection(p) {
     if (intStato(it) !== "eseguito") planned.push(it);
     else done.push(it);
   });
+  // Concimazioni e trattamenti del protocollo (ChemTL): in sola lettura, tra i pianificati
+  ((p.protocollo && p.protocollo.prossimi) || []).forEach(x => {
+    planned.push({
+      tipo: x.titolo, titolo: x.titolo, protocollo: true, stato: "pianificato",
+      dettaglio: (x.dettaglio || "") + (x.salta ? " (da saltare: crescita indisturbata)" : ""),
+      date: [x.data], data_raw: x.data,
+    });
+  });
+  planned.sort((a, b) => ((a.date && a.date[0]) || a.data_raw || "").localeCompare((b.date && b.date[0]) || b.data_raw || ""));
   intPlantCtx = { pid: p.id, plant: p.titolo };
 
   const optionsHtml = INTERVENTO_GROUPS.map(g =>
     `<optgroup label="${esc(g.group)}">${g.items.map(opt => `<option value="${esc(opt)}">${esc(opt)}</option>`).join("")}</optgroup>`
   ).join("");
 
-  const listHtml = items.length
-    ? `${planned.length ? `<div class="int-subhead">Pianificati (${planned.length})</div>${renderGroupedInterventiList(planned, true)}` : ""}
+  const showAll = intShowAllPlanned.pid === p.id && intShowAllPlanned.all;
+  const plannedShown = showAll ? planned : planned.slice(0, 10);
+  const moreBtn = planned.length > 10
+    ? `<div class="int-pager"><button type="button" class="ghost" id="int-show-all">${showAll ? "Mostra solo i prossimi 10" : `Mostra tutti i pianificati (${planned.length})`}</button></div>`
+    : "";
+  const listHtml = (items.length || planned.length)
+    ? `${planned.length ? `<div class="int-subhead">Pianificati (${planned.length})</div>${renderGroupedInterventiList(plannedShown, true)}${moreBtn}` : ""}
        ${done.length ? `<div class="int-subhead">Eseguiti (${done.length})</div>${renderGroupedInterventiList(done, false)}` : ""}`
     : `<div class="g-empty">Nessun intervento registrato per questo esemplare. Usa il modulo qui sopra per aggiungerne uno.</div>`;
 
@@ -1008,16 +1020,19 @@ function plantUserInterventionsSection(p) {
   return `
     <section class="card sec" id="user-interventi-sec">
       <div class="gal-head" style="margin-bottom:12px">
-        <h3 style="border:0;padding:0;margin:0;display:flex;align-items:center;gap:10px">${ICONS.calendar}<span>Diario Interventi</span></h3>
+        <h3 style="border:0;padding:0;margin:0;display:flex;align-items:center;gap:10px">${ICONS.calendar}<span>Interventi</span></h3>
         <span class="act-count">${items.length} ${items.length === 1 ? "intervento" : "interventi"}</span>
       </div>
       <form id="int-add-form" class="int-form">
-        <div class="int-row">
+        <div class="int-row" style="grid-template-columns:1fr 2fr 1fr">
           <label class="fld">Data
             <input type="date" id="int-date" value="${todayIso}" required>
           </label>
           <label class="fld">Tipo di intervento
             <select id="int-tipo" required>${optionsHtml}</select>
+          </label>
+          <label class="fld">Stato
+            <select id="int-stato"><option value="pianificato">Da eseguire</option><option value="eseguito">Eseguito</option></select>
           </label>
         </div>
         <label class="fld">Note / Descrizione
@@ -3640,17 +3655,7 @@ async function renderDetail(id) {
       ${renderProtocolloNutrizionaleCard(p)}
     </div>`;
 
-  const protocolloHtml = (() => {
-    const pr = p.protocollo;
-    if (!pr) return "";
-    const righe = (pr.prossimi || []).map(x =>
-      `<li><span class="mini-date">${esc(x.data)}</span> ${x.salta ? "<s>" : ""}<b>${esc(x.titolo)}</b>${x.dettaglio ? ` — ${esc(x.dettaglio)}` : ""}${x.salta ? "</s> (da saltare: crescita indisturbata)" : ""}</li>`
-    ).join("");
-    return `<section class="card sec"><h3>Prossimi interventi · protocollo ${esc(pr.gruppo_label)}</h3>
-      <p class="hint" style="margin:0 0 8px">Gruppo scelto in base a: ${esc(pr.motivo)}${pr.crescita_indisturbata ? " · esemplare in crescita indisturbata (niente OrtoFast, un solo richiamo di 30-10-10)" : ""}. Per cambiarlo aggiungi in Tassonomia la voce <code>Gruppo Botanico</code> (Conifere, Latifoglie o Acidofile).</p>
-      ${righe ? `<ul class="tree">${righe}</ul>` : `<p class="hint">Nessun intervento futuro nel prontuario${pr.file ? ` (${esc(pr.file)})` : ""}.</p>`}</section>`;
-  })();
-  const interventiHtml = `<div class="detail-stack">${protocolloHtml}${plantUserInterventionsSection(p)}</div>`;
+  const interventiHtml = `<div class="detail-stack">${plantUserInterventionsSection(p)}</div>`;
 
   const galleriaHtml = `<div class="detail-stack"><div id="gal">${gallerySection()}</div></div>`;
 
@@ -4379,6 +4384,7 @@ async function renderDetail(id) {
       fd.append("data", chosenDate);
       fd.append("tipo", $("#int-tipo").value);
       fd.append("descrizione", $("#int-desc").value);
+      fd.append("stato", $("#int-stato").value);
       try {
         await api(`/api/piante/${current.id}/interventi`, { method: "POST", body: fd });
         calCache = null;
@@ -4405,6 +4411,10 @@ async function renderDetail(id) {
         onSaved: async () => { await refreshDetail(); },
       });
     };
+  });
+  $("#int-show-all")?.addEventListener("click", async () => {
+    intShowAllPlanned = { pid: current.id, all: !(intShowAllPlanned.pid === current.id && intShowAllPlanned.all) };
+    await refreshDetail();
   });
   bindStatoButtons(view.querySelector("#user-interventi-sec") || view, async () => { await refreshDetail(); });
   view.querySelectorAll("#user-interventi-sec .int-act-del").forEach(btn => {
@@ -4879,6 +4889,9 @@ async function renderGlobalInterventi() {
             <label class="fld">Tipo di intervento
               <select id="gint-tipo" required>${optionsHtml}</select>
             </label>
+            <label class="fld">Stato
+              <select id="gint-stato"><option value="pianificato">Da eseguire</option><option value="eseguito">Eseguito</option></select>
+            </label>
           </div>
           <label class="fld">Note / Descrizione
             <input type="text" id="gint-desc" placeholder="es. Filatura di impostazione rami primari con filo in rame ricotto 1,5 mm…">
@@ -5012,6 +5025,7 @@ async function renderGlobalInterventi() {
     fd.append("data", chosenDate);
     fd.append("tipo", tipoVal);
     fd.append("descrizione", descVal);
+    fd.append("stato", $("#gint-stato").value);
     fd.append("pianta_ids", JSON.stringify(ids));
     try {
       const res = await api("/api/interventi/batch", { method: "POST", body: fd });

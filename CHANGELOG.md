@@ -1,5 +1,11 @@
 # Novità
 
+## 2.27.0
+- **Nuovo intervento = "Da eseguire" di default:** nei moduli (scheda pianta e Operazioni di gruppo) c'è il campo **Stato** (Da eseguire / Eseguito). Prima gli interventi con data di oggi o passata nascevano già eseguiti, senza conferma; ora li confermi con ✔ (oppure scegli "Eseguito" se lo registri a cose fatte).
+- **Home:** rimosso il contatore degli interventi pianificati.
+- **Scheda → Interventi:** rimossa la card "Prossimi interventi · protocollo"; "Diario Interventi" diventa **Interventi**. Le concimazioni e i trattamenti del protocollo (con etichetta "Protocollo", in sola lettura) compaiono ora tra i Pianificati insieme ai tuoi, in ordine di data: prima ne mancavano perché il protocollo ne mostrava solo 4 e non erano nell'elenco. Si vedono i primi 10, con il pulsante "Mostra tutti".
+
+
 ## 2.26.0
 - **Storico Interventi** (rinominato) ora è una tabella allineata: Data · Pianta · Intervento · Stato · Azioni; la descrizione si apre cliccando la riga.
 - **Stato degli interventi:** non vengono più considerati "eseguiti" solo perché la data è passata. Un intervento pianificato resta "Da eseguire" (o "Scaduto" se la data è passata) finché non lo confermi. Nel Markdown è segnato con ⏳ a fine riga; le righe già presenti senza segno restano "Eseguito".
