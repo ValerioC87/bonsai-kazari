@@ -251,7 +251,7 @@ async function renderList() {
     ? cache.filter(p => (activeKz.piante_ids || []).includes(p.id))
     : cache;
 
-  const withNext = basePool.filter(p => p.prossimo_intervento).length;
+  const withNext = basePool.filter(p => (p.n_prossimi || 0) > 0).length;
   const featured = basePool.find(p => p.foto) || cache.find(p => p.foto);
   const heroBg = featured ? `style="--hero-img:url('${largeUrl(featured)}')"` : "";
 
@@ -292,7 +292,7 @@ async function renderList() {
       <div class="stats">
         <div class="stat">${ICONS.tree}<div><b>${basePool.length}</b><small>Esemplari</small></div></div>
         <span class="sep"></span>
-        <div class="stat">${ICONS.calendar}<div><b>${withNext}</b><small>Interventi pianificati</small></div></div>
+        <div class="stat">${ICONS.calendar}<div><b>${withNext}</b><small>Esemplari con interventi pianificati</small></div></div>
       </div>
     </div>
 
@@ -868,26 +868,27 @@ function renderGroupedInterventiList(list, isPlanned) {
   return `<ul class="act-plants">${groups.map(grp => {
     if (grp.items.length === 1) {
       const it = grp.items[0];
-      return `<li class="act-item">
+      return `<li class="act-item int-collapsible">
         <div class="act-item-main">
-          <div class="act-item-top">
+          <div class="act-item-top"${it.dettaglio ? ' data-int-toggle tabindex="0" role="button" aria-expanded="false"' : ""}>
             ${grp.dateLbl ? `<span class="tag ${isPlanned ? "ok" : ""}">${esc(grp.dateLbl)}</span>` : ""}
             <strong>${md(it.tipo || it.titolo)}</strong>
-            <span class="tag">${isPlanned ? "Pianificato" : "Eseguito"}</span>
             ${actionBtns(it)}
+            ${it.dettaglio ? `<span class="int-chevron" aria-hidden="true">▾</span>` : ""}
           </div>
-          ${it.dettaglio ? `<div class="sub" style="margin-top:4px;color:var(--text)">${md(it.dettaglio)}</div>` : ""}
+          ${it.dettaglio ? `<div class="sub int-desc" hidden style="margin-top:4px;color:var(--text)">${md(it.dettaglio)}</div>` : ""}
         </div>
       </li>`;
     }
 
     const subRows = grp.items.map(it => `
-      <div class="day-group-entry">
-        <div class="act-item-top">
+      <div class="day-group-entry int-collapsible">
+        <div class="act-item-top"${it.dettaglio ? ' data-int-toggle tabindex="0" role="button" aria-expanded="false"' : ""}>
           <strong>${md(it.tipo || it.titolo)}</strong>
           ${actionBtns(it)}
+          ${it.dettaglio ? `<span class="int-chevron" aria-hidden="true">▾</span>` : ""}
         </div>
-        ${it.dettaglio ? `<div class="sub" style="margin-top:3px;color:var(--text)">${md(it.dettaglio)}</div>` : ""}
+        ${it.dettaglio ? `<div class="sub int-desc" hidden style="margin-top:3px;color:var(--text)">${md(it.dettaglio)}</div>` : ""}
       </div>
     `).join("");
 
@@ -4698,14 +4699,17 @@ async function renderGlobalInterventi() {
             title="Elimina intervento" aria-label="Elimina intervento">🗑</button>
         </span>`
       : "";
-    return `<article class="int-item${isPlanned ? " is-planned" : ""}">
-      <div class="int-item-top">
+    const tipoTxt = (it.tipo || it.titolo || "").trim();
+    const showTipo = tipoTxt && tipoTxt !== String(dtLabel).trim();
+    return `<article class="int-item int-collapsible${isPlanned ? " is-planned" : ""}">
+      <div class="int-item-top"${descText ? ' data-int-toggle tabindex="0" role="button" aria-expanded="false"' : ""}>
         <span class="int-date">${esc(dtLabel)}</span>
-        <span class="int-tipo-badge">${esc(it.tipo || "Intervento")}</span>
         <a class="int-plant-link" href="#/pianta/${esc(it.pianta_id)}">${esc(it.pianta_titolo)}</a>
+        ${showTipo ? `<span class="int-tipo-badge">${esc(tipoTxt)}</span>` : ""}
         ${actionsHtml}
+        ${descText ? `<span class="int-chevron" aria-hidden="true">▾</span>` : ""}
       </div>
-      ${descText ? `<p class="int-desc">${esc(descText)}</p>` : ""}
+      ${descText ? `<p class="int-desc" hidden>${esc(descText)}</p>` : ""}
     </article>`;
   };
 
@@ -6256,7 +6260,6 @@ function buildWizardMarkdown() {
     `- **Modalità Coltivazione:** ${coltivazione}`,
     "",
     "## 6. Interventi",
-    `- **${today}:** Scheda creata tramite procedura guidata`,
     "",
   ].join("\n");
 }
@@ -6480,3 +6483,26 @@ $("#form").onsubmit = async e => {
 };
 
 route();
+
+
+// Righe interventi comprimibili: la descrizione compare solo da espansa
+function toggleIntRow(head) {
+  const row = head.closest(".int-collapsible");
+  const desc = row && row.querySelector(":scope > .int-desc, :scope > .act-item-main > .int-desc");
+  if (!desc) return;
+  const open = desc.hidden;
+  desc.hidden = !open;
+  row.classList.toggle("is-open", open);
+  head.setAttribute("aria-expanded", String(open));
+}
+document.addEventListener("click", e => {
+  const head = e.target.closest("[data-int-toggle]");
+  if (!head || e.target.closest("a, button")) return;
+  toggleIntRow(head);
+});
+document.addEventListener("keydown", e => {
+  if ((e.key === "Enter" || e.key === " ") && e.target.matches("[data-int-toggle]")) {
+    e.preventDefault();
+    toggleIntRow(e.target);
+  }
+});

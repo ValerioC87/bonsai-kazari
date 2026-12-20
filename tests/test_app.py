@@ -214,6 +214,18 @@ class Dati(unittest.TestCase):
         self.assertEqual(d["genere"], "Pinus")
         self.assertIn("offline", d["source"])
 
+    def test_conteggio_interventi_pianificati(self):
+        (main.PIANTE_DIR / "ChemTL_v1.1.md").write_text((ROOT / "tests" / "dati" / "ChemTL_v1.1.md").read_text(encoding="utf-8"), encoding="utf-8")
+        a = self.crea("Acer Palmatum", scheda("Acer palmatum"))
+        b = self.crea("Pinus Parviflora", "# Pinus Parviflora\n\n## 1. Tassonomia\n- **Specie:** Pinus parviflora\n- **Divisione:** Pinophyta\n\n## 6. Interventi\n- **2099-05-01:** Rinvaso | Futuro\n")
+        by = {p["id"]: p for p in self.c.get("/api/piante").json()["piante"]}
+        self.assertGreater(by[a]["n_prossimi"], 0)  # protocollo latifoglie
+        self.assertGreater(by[b]["n_prossimi"], 0)
+
+    def test_scheda_creata_senza_intervento(self):
+        r = self.c.get("/api/piante").json()
+        self.assertEqual(r["totale"], 0)
+
     def test_ogni_scheda_letta_poche_volte(self):
         for i in range(20):
             self.crea(f"Specie{i} Prova{i}")

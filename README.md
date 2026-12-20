@@ -15,11 +15,11 @@ docker compose up -d --build
 Solo immagine, senza compose:
 
 ```bash
-docker build -t bonsai-kazari:2.24.2 .
+docker build -t bonsai-kazari:2.25.0 .
 docker run -d --name bonsai-kazari -p 8080:8080 \
   -v /percorso/Bonsai/Markdown:/data/piante \
   -v /percorso/bonsai-foto:/data/foto \
-  --restart unless-stopped bonsai-kazari:2.24.2
+  --restart unless-stopped bonsai-kazari:2.25.0
 ```
 
 ## Cartella delle schede

@@ -2332,3 +2332,14 @@ dialog#dlg .modal input, dialog#dlg .modal select, dialog#dlg .modal textarea { 
 .vaso-svg { width: 100%; height: auto; display: block; }
 .vs-q { fill: #b9ad94; font-size: 11px; font-variant-numeric: tabular-nums; }
 @media (max-width: 760px) { .colt-view { grid-template-columns: 1fr; } }
+
+/* v2.25.0 Righe interventi comprimibili: data → pianta → tipo, descrizione solo se espansa */
+.int-collapsible > .int-item-top[data-int-toggle],
+.int-collapsible .act-item-top[data-int-toggle] { cursor: pointer; }
+.int-collapsible .int-item-top { flex-wrap: wrap; gap: 8px; align-items: center; }
+.int-collapsible .int-item-top .int-plant-link { margin-left: 0; }
+.int-collapsible .int-item-top .int-row-actions { margin-left: auto; }
+.int-collapsible .int-item-top .int-plant-link + .int-row-actions { margin-left: auto; }
+.int-chevron { color: var(--ink-soft, #b8ad98); transition: transform .15s; margin-left: 2px; }
+.int-collapsible.is-open .int-chevron { transform: rotate(180deg); }
+.int-collapsible .int-desc { margin: 8px 0 0; }

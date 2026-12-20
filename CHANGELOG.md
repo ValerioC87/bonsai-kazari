@@ -1,5 +1,12 @@
 # Novità
 
+## 2.25.0
+- **Interventi più leggibili:** ogni riga mostra ora Data → Nome pianta → Tipo di intervento; la descrizione compare solo espandendo la riga (clic o freccia ▾). Vale sia per lo Storico Interventi Collezione sia per l'elenco dentro la scheda.
+- Risolta la data ripetuta due volte nelle righe senza tipo.
+- **Nuova scheda:** la procedura guidata non crea più l'intervento "Scheda creata tramite procedura guidata" (le schede già esistenti non vengono toccate).
+- **Home – interventi pianificati:** il contatore leggeva solo il campo "Prossimo intervento" delle schede e mostrava sempre 0. Ora conta gli esemplari con almeno un intervento futuro, sia scritto nella scheda sia previsto dal protocollo ChemTL (turni da saltare esclusi). Le API `/api/piante` espongono `n_prossimi`.
+
+
 ## 2.24.2 (17/12/2026)
 Verifica di tutti i riquadri modificabili (apertura del modulo e coerenza tra vista e campi).
 - **Corretto – Substrato:** il pulsante ✎ non apriva nessun modulo (mancava il codice). Ora si apre il modulo con nome miscela e componenti (aggiungi/rimuovi, carica preset salvato, salva). Le note della miscela vengono conservate; la scheda si aggiorna subito con litri e grammi.
