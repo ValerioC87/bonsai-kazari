@@ -61,7 +61,7 @@ MAX_FOTO = 30_000_000
 MAX_FOTO_PER_RICHIESTA = 40
 
 PIANTE_DIR.mkdir(parents=True, exist_ok=True)
-app = FastAPI(title="Bonsai Kazari", version="2.31.0")
+app = FastAPI(title="Bonsai Kazari", version="2.32.0")
 SCRITTURE = asyncio.Lock()
 
 
@@ -164,7 +164,7 @@ def _resolve_plants_foto_dir() -> Path:
 
 
 # Parole che non identificano una pianta: da sole non bastano ad abbinare una cartella
-_GENERICHE = {"shohin", "mame", "kifu", "komono", "chuhin", "omono", "keshitsubo", "katade", "mochi",
+_GENERICHE = {"shohin", "mame", "kifu", "komono", "chuhin", "omono", "hachi", "uye", "imperial", "keshitsubo", "katade", "mochi",
               "bonsai", "conifera", "latifoglia", "chokkan", "moyogi", "shakan", "kengai", "han",
               "fukinagashi", "bunjingi", "hokidachi", "sokan", "kabudachi", "yose", "ishisuki"}
 

@@ -1254,6 +1254,22 @@ const BONSAI_SIZE_PRESETS = [
     tronco: "Ø 7,5 – 13,0 cm (rapporto ~1:6)",
     nebari: "Ø 11,0 – 20,0 cm",
   },
+  {
+    id: "hachi-uye",
+    taglia: "Hachi-uye",
+    label: "102 – 152 cm — Hachi-uye",
+    altezza: "102 – 152 cm (Standard Hachi-uye)",
+    tronco: "Ø 17,0 – 25,0 cm (rapporto ~1:6)",
+    nebari: "Ø 26,0 – 38,0 cm",
+  },
+  {
+    id: "imperial",
+    taglia: "Imperial",
+    label: "152 – 203 cm — Imperial",
+    altezza: "152 – 203 cm (Standard Imperial)",
+    tronco: "Ø 25,0 – 34,0 cm (rapporto ~1:6)",
+    nebari: "Ø 38,0 – 51,0 cm",
+  },
 ];
 
 function resolveSizePreset(rawText) {
@@ -1262,6 +1278,7 @@ function resolveSizePreset(rawText) {
   for (const p of BONSAI_SIZE_PRESETS) {
     if (raw.includes(p.id) || raw.includes(p.taglia.toLowerCase())) return p;
   }
+  if (raw.includes("hachi")) return BONSAI_SIZE_PRESETS.find(p => p.id === "hachi-uye") || null;
   if (raw.includes("dai")) return BONSAI_SIZE_PRESETS.find(p => p.id === "omono") || null;
   return null;
 }
@@ -3751,7 +3768,7 @@ function extractIdentityBadges(p, secTassonomia) {
 
   let extraCategory = "";
   if (classeLbl) {
-    const fasciaMatch = classeLbl.match(/\b(Keshitsubo|Shito|Mame|Shohin|Kifu|Chuhin|Omono|Dai)\b/i);
+    const fasciaMatch = classeLbl.match(/\b(Keshitsubo|Shito|Mame|Shohin|Kifu|Chuhin|Omono|Hachi-?uye?|Imperial|Dai)\b/i);
     if (fasciaMatch) {
       const remainder = classeLbl.replace(fasciaMatch[0], "").replace(/^[\s·\-–,\/]+|[\s·\-–,\/]+$/g, "").trim();
       if (remainder) extraCategory = remainder;

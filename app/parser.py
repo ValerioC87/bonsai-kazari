@@ -1616,6 +1616,20 @@ BONSAI_SIZE_TARGETS: dict[str, dict[str, str]] = {
         "tronco": "Ø 7,5 – 13,0 cm (rapporto ~1:6)",
         "nebari": "Ø 11,0 – 20,0 cm",
     },
+    "hachi-uye": {
+        "taglia": "Hachi-uye",
+        "label": "102 – 152 cm — Hachi-uye",
+        "altezza": "102 – 152 cm (Standard Hachi-uye)",
+        "tronco": "Ø 17,0 – 25,0 cm (rapporto ~1:6)",
+        "nebari": "Ø 26,0 – 38,0 cm",
+    },
+    "imperial": {
+        "taglia": "Imperial",
+        "label": "152 – 203 cm — Imperial",
+        "altezza": "152 – 203 cm (Standard Imperial)",
+        "tronco": "Ø 25,0 – 34,0 cm (rapporto ~1:6)",
+        "nebari": "Ø 38,0 – 51,0 cm",
+    },
 }
 
 
@@ -1626,6 +1640,8 @@ def resolve_size_target_preset(taglia_or_cat: str | None) -> dict[str, str] | No
     for key, spec in BONSAI_SIZE_TARGETS.items():
         if key in raw or spec["taglia"].lower() in raw:
             return spec
+    if "hachi" in raw:
+        return BONSAI_SIZE_TARGETS["hachi-uye"]
     if "dai" in raw:
         return BONSAI_SIZE_TARGETS["omono"]
     return None

@@ -1,5 +1,10 @@
 # Novità
 
+## 2.32.0
+- **Due nuove classi dimensionali:** **Hachi-uye** (102 – 152 cm) e **Imperial** (152 – 203 cm), disponibili nella procedura guidata, nel menu Classe della scheda e nei calcoli (target altezza, calibro tronco minimo, larghezza nebari).
+- Calibro tronco ≈ altezza/6 (come per le altre classi): Hachi-uye Ø 17 – 25 cm, Imperial Ø 25 – 34 cm; nebari Ø 26 – 38 e 38 – 51 cm (stima, modificabile).
+
+
 ## 2.31.0
 - **Disegno vettoriale dello stile** nella card Stile, generato dagli stessi dati delle formule (altezza Target H): tronco, rami (numerati come nella tabella Impalcatura Rami), chiome, vaso, roccia dove serve (Ishizuki, Sekijoju) e quota H. Per Kengai e Han-Kengai la quota indica la caduta sotto il bordo vaso.
 - Coperti i 14 stili con formule; il disegno è una sagoma indicativa del prodotto finito, lato dominante destra.

@@ -232,6 +232,12 @@ class Dati(unittest.TestCase):
         self.c.put(f"/api/piante/{pid}/interventi/{uid}", data={"data": "2026-01-12", "tipo": "Potatura", "descrizione": "x", "stato": "eseguito"})
         self.assertEqual(lista()["Potatura"]["stato"], "eseguito")
 
+    def test_nuove_classi_hachi_uye_imperial(self):
+        from app.parser import resolve_size_target_preset
+        self.assertEqual(resolve_size_target_preset("Hachi-uye")["altezza"], "102 – 152 cm (Standard Hachi-uye)")
+        self.assertEqual(resolve_size_target_preset("Imperial (152 – 203 cm)")["taglia"], "Imperial")
+        self.assertEqual(resolve_size_target_preset("Omono")["taglia"], "Omono")
+
     def test_ogni_scheda_letta_poche_volte(self):
         for i in range(20):
             self.crea(f"Specie{i} Prova{i}")
