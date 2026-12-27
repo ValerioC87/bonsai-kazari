@@ -2379,3 +2379,11 @@ dialog#int-pos-dlg { width: min(440px, 96vw); }
 .proto-toggle { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; white-space: nowrap; color: var(--text, #e8e0d0); }
 .stato-pill.is-protocollo { color: #8fb4d8; border-color: rgba(143, 180, 216, 0.35); }
 .int-trow.is-protocollo { opacity: .85; }
+
+/* v2.30.0 Tabelle Stile */
+.stile-sub { margin: 16px 0 6px; font-size: 0.78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-soft, #b8ad98); font-weight: 600; }
+.stile-table-wrap { overflow-x: auto; }
+.stile-table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+.stile-table th, .stile-table td { text-align: left; padding: 7px 10px; border-bottom: 1px solid rgba(255,255,255,0.07); }
+.stile-table thead th { font-size: 0.72rem; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-soft, #b8ad98); border-bottom-color: rgba(212,180,117,0.25); }
+.stile-table tbody th { font-weight: 500; color: var(--accent, #d4b475); white-space: nowrap; }

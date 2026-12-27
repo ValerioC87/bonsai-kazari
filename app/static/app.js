@@ -1732,187 +1732,177 @@ function getPlantReferenceHeightCm(p) {
   return { cm: null, label: "" };
 }
 
-// ---- Geometria degli stili (formule Main_v1.4): quote e lunghezze in cm a partire dall'altezza H ----
-// s = lato dominante; di default "destra" (+x). x positivo = destra, negativo = sinistra.
+// ---- Geometria degli stili (formule Main_v1.4): tabelle in cm a partire dall'altezza TARGET H ----
+// s = lato dominante; di default "destra". Spostamenti: positivo = destra, negativo = sinistra.
 function stileFormule(id, H) {
   const f = v => `${(Math.round(v * 10) / 10).toFixed(1).replace(".", ",").replace("-", "−")} cm`;
-  const q = k => f(H * k);                       // frazione di H → cm
-  const lato = x => (x >= 0 ? "dx" : "sx");
-  const xs = k => `${k >= 0 ? "+" : "−"}${f(Math.abs(H * k))} (${lato(k)})`;
-  const L = (a, b, y) => a * H * (1 - b * y);     // L = a·H·(1 − b·y/H) con y in frazioni di H
-  // serie alternata: y_{i+1} = y_i + d0·H·r^(i-1)
+  const q = k => f(H * k);
+  const side = k => (Math.abs(k) < 1e-9 ? "centro" : `${f(Math.abs(H * k))} a ${k > 0 ? "destra" : "sinistra"}`);
+  const L = (a, b, y) => a * H * (1 - b * y);
   const serie = (y1, d0, r, n) => { const o = [y1]; for (let i = 1; i < n; i++) o.push(o[i - 1] + d0 * Math.pow(r, i - 1)); return o; };
-  const item = (key, value) => ({ key, value, children: [] });
-  const lati = i => (i % 2 === 0 ? "dx" : "sx");
+  const lato = i => (i % 2 === 0 ? "Destra" : "Sinistra");
   const T = {
     chokkan: () => ({
-      curve: [
-        item("Scostamento laterale max δ", `≤ ${q(0.03)} (δ ≤ 3% H; x(y) = δ·sin(πy/H))`),
-        item("Rastremazione D(y)", `D(y) = D_base·(1 − 0,65·y/H): 100% alla base · ${Math.round(100 * (1 - 0.65 * 0.5))}% a ${q(0.5)} · 35% all'apice`),
-      ],
-      rami: [
-        ...serie(0.30, 0.20, 0.8, 4).map((y, i) => item(`Ramo ${i + 1} (${lati(i)})`, `quota ${q(y)} · L = ${f(L(0.45, 0.6, y))}`)),
-        item("Retro-ramo", `quota ${q(0.38)} (y_r1 + 8% H) · L = ${q(0.22)}`),
-      ],
-      note: "Moderata presenza di Jin/Shari; simmetria frontale evitata.",
+      curve: { cols: ["Punto", "Quota da terra", "Scostamento laterale", "Diametro (% base)"], rows: [
+        ["Base", f(0), "centro", "100%"],
+        ["Metà altezza", q(0.5), `fino a ${q(0.03)}`, "68%"],
+        ["Apice", q(1), "centro", "35%"],
+      ] },
+      rami: { cols: ["Ramo", "Lato", "Quota da terra", "Lunghezza"], rows: [
+        ...serie(0.30, 0.20, 0.8, 4).map((y, i) => [`Ramo ${i + 1}`, lato(i + 1), q(y), f(L(0.45, 0.6, y))]),
+        ["Retro-ramo", "Dietro", q(0.38), q(0.22)],
+      ] },
+      note: "Asse quasi rettilineo, rastremazione conica. Moderata presenza di Jin/Shari; simmetria frontale evitata.",
     }),
     moyogi: () => {
       const ys = [0, 0.22, 0.48, 0.74, 1.0], xk = [0, 0.10, -0.14, 0.09, -0.03];
-      const r = [[0.24, "dx"], [0.48, "sx"], [0.74, "dx"]];
       return {
-        curve: ys.map((y, i) => item(`Nodo ${i + 1}`, `y = ${q(y)} · x = ${i ? xs(xk[i]) : "0"}`)),
-        rami: r.map(([y, l], i) => item(`Ramo ${i + 1} (${l}, esterno della curva)`, `quota ${q(y)} · L = ${f(L(0.42, 0.55, y))}`)),
-        note: "Curva sempre più stretta salendo; Jin/Shari elevati se presenti.",
+        curve: { cols: ["Nodo", "Quota da terra", "Spostamento laterale"], rows: ys.map((y, i) => [`Nodo ${i + 1}`, q(y), side(xk[i])]) },
+        rami: { cols: ["Ramo", "Lato", "Quota da terra", "Lunghezza"], rows: [[0.24, "Destra"], [0.48, "Sinistra"], [0.74, "Destra"]].map(([y, l], i) => [`Ramo ${i + 1}`, l, q(y), f(L(0.42, 0.55, y))]) },
+        note: "Rami inseriti all'esterno di ogni curva. Curva sempre più stretta salendo; Jin/Shari elevati se presenti.",
       };
     },
-    kengai: () => {
-      const pt = t => `t = ${String(t).replace(".", ",")}: y = ${f(H * (0.35 - 1.55 * t))} · x = ${xs(0.30 + 0.55 * t)}`;
-      return {
-        curve: [
-          item("Salita iniziale", `y ∈ [0 ; ${q(0.35)}] fino a x = ${xs(0.25)}`),
-          item("Discesa (apice a −1,2·H)", `${pt(0)} · ${pt(0.5)} · ${pt(1)}`),
-        ],
-        rami: [
-          item("Ramo 1 (spalla)", `quota ${q(0.25)} · esterno alla curva`),
-          item("Rami lungo la discesa", `quota decrescente da ${q(0.25)} verso ${f(-1.2 * H)} · lunghezze ridotte del 20% rispetto a un eretto`),
-        ],
-        note: "Apice basso sotto il fondo vaso; attenzione ai tessuti vivi e al Trunk Chop.",
-      };
-    },
+    kengai: () => ({
+      curve: { cols: ["Punto", "Quota da terra", "Spostamento laterale"], rows: [
+        ["Base", f(0), "centro"],
+        ["Spalla (apice della salita)", q(0.35), side(0.25)],
+        ...[0, 0.5, 1].map(t => [t === 0 ? "Inizio discesa" : t === 1 ? "Apice sotto il vaso" : "Metà discesa", f(H * (0.35 - 1.55 * t)), side(0.30 + 0.55 * t)]),
+      ] },
+      rami: { cols: ["Ramo", "Lato", "Quota da terra", "Lunghezza"], rows: [
+        ["Ramo 1 (spalla)", "Esterno curva", q(0.25), "come un eretto"],
+        ["Rami in discesa", "Esterno curva", `da ${q(0.25)} a ${f(-1.2 * H)}`, "−20% rispetto a un eretto"],
+      ] },
+      note: "Apice basso sotto il fondo vaso; attenzione ai tessuti vivi e al Trunk Chop.",
+    }),
     ishisuki: () => {
-      const M = 3, hm = [1.0, 0.775, 0.55];
+      const hm = [1.0, 0.775, 0.55];
       return {
-        curve: hm.map((k, m) => item(`Fusto ${m + 1}`, `H_m = ${q(k)} · x_m(y) = x₀ ${m % 2 ? "−" : "+"} ${f(0.08 * k * H)}·sin(πy/H)`)),
-        rami: hm.map((k, m) => item(`Fusto ${m + 1}: ramo 1`, `quota ${f(0.32 * k * H)} (0,32·H_m) · verso l'esterno del gruppo roccioso`)),
-        note: `Fusti: ${M} (predefinito). Lunghezze modulate per evitare collisioni tra fusti. Base definita dal profilo della pietra, non solo dal vaso.`,
+        curve: { cols: ["Fusto", "Altezza", "Ampiezza curva", "Verso"], rows: hm.map((k, m) => [`Fusto ${m + 1}`, q(k), f(0.08 * k * H), m % 2 ? "Sinistra" : "Destra"]) },
+        rami: { cols: ["Fusto", "Lato", "Quota 1° ramo", "Lunghezza"], rows: hm.map((k, m) => [`Fusto ${m + 1}`, "Esterno gruppo", f(0.32 * k * H), "da modulare tra i fusti"]) },
+        note: "Tre fusti (predefinito) ancorati alla roccia. Base definita dal profilo della pietra, non solo dal vaso.",
       };
     },
     shakan: () => {
       const ys = serie(0.28, 0.18, 0.82, 4);
       return {
-        curve: [
-          item("Inclinazione φ", `25° – 45° verso dx · spostamento apice x = ${f(H * Math.tan(25 * Math.PI / 180))} – ${f(H * Math.tan(45 * Math.PI / 180))}`),
-          item("Micro-ondulazione", `≤ ${q(0.04)}`),
-        ],
-        rami: [
-          item("Ramo sotto-vento (sx)", `quota ${q(0.28)} · L = ${q(0.45)} (bilanciamento visivo)`),
-          ...ys.slice(1).map((y, i) => item(`Ramo ${i + 2} (${lati(i)})`, `quota ${q(y)} (alternati, Δy = 0,18·H·0,82^(i−1))`)),
-        ],
-        note: "Massima compatibilità con Jin/Shari e Trunk Chop.",
+        curve: { cols: ["Parametro", "Valore"], rows: [
+          ["Inclinazione", "25° – 45° verso destra"],
+          ["Spostamento dell'apice", `${f(H * Math.tan(25 * Math.PI / 180))} – ${f(H * Math.tan(45 * Math.PI / 180))} a destra`],
+          ["Micro-ondulazione", `fino a ${q(0.04)}`],
+        ] },
+        rami: { cols: ["Ramo", "Lato", "Quota da terra", "Lunghezza"], rows: [
+          ["Ramo sotto-vento", "Sinistra", q(0.28), q(0.45)],
+          ...ys.slice(1).map((y, i) => [`Ramo ${i + 2}`, lato(i), q(y), "decrescente"]),
+        ] },
+        note: "Il ramo sotto-vento bilancia otticamente l'inclinazione. Massima compatibilità con Jin/Shari e Trunk Chop.",
       };
     },
     ikadabuki: () => {
-      const xj = [-0.5, -0.25, 0, 0.25, 0.5];
-      const Hj = xj.map(x => 1 - 0.3 * Math.abs(x) / 0.5);
+      const xj = [-0.5, -0.25, 0, 0.25, 0.5], Hj = xj.map(x => 1 - 0.3 * Math.abs(x) / 0.5);
       return {
-        curve: [
-          item("Tronco madre orizzontale", `y = ${q(0.05)} · x da ${xs(-0.5)} a ${xs(0.5)}`),
-          ...xj.map((x, j) => item(`Fusto ${j + 1} (N = 5, predefinito)`, `x = ${xs(x)} · H_j = ${q(Hj[j])}`)),
-        ],
-        rami: xj.map((x, j) => item(`Fusto ${j + 1}: ramo 1 esterno`, `quota ${f(0.35 * Hj[j] * H)} (0,35·H_j) · rami interni accorciati del 40%`)),
-        note: "Radici lungo il tratto orizzontale; Jin su rami di scarto.",
+        curve: { cols: ["Elemento", "Posizione", "Altezza"], rows: [
+          ["Tronco madre orizzontale", `da ${side(-0.5)} a ${side(0.5)}`, q(0.05)],
+          ...xj.map((x, j) => [`Fusto ${j + 1}`, side(x), q(Hj[j])]),
+        ] },
+        rami: { cols: ["Fusto", "Lato", "Quota 1° ramo", "Note"], rows: xj.map((x, j) => [`Fusto ${j + 1}`, "Esterno al gruppo", f(0.35 * Hj[j] * H), "rami interni −40%"]) },
+        note: "Cinque fusti (predefinito) più bassi verso le estremità. Radici lungo il tratto orizzontale; Jin su rami di scarto.",
       };
     },
     bunjingi: () => ({
-      curve: [
-        item("Diametro alla base", `D_base ≈ H/10 = ${q(0.1)}`),
-        item("Curva ampia", `x(y) = 0,22·H·sin(πy/H): massimo ${xs(0.22)} a ${q(0.5)}`),
-      ],
-      rami: [
-        item("Ramo 1 (dx)", `quota ${q(0.68)} · L ≤ ${q(0.22)}`),
-        item("Ramo 2 (sx)", `quota ${q(0.82)} · L ≤ ${q(0.22)}`),
-        item("Rami principali", "1–3 in totale; chioma concentrata nel quarto superiore"),
-      ],
-      note: "Elevato spazio vuoto inferiore; eventuale Jin apicale.",
+      curve: { cols: ["Parametro", "Valore"], rows: [
+        ["Diametro alla base", q(0.1)],
+        ["Curva massima", `${side(0.22)} a ${q(0.5)} da terra`],
+        ["Nodi", "pochi, curva ampia e morbida"],
+      ] },
+      rami: { cols: ["Ramo", "Lato", "Quota da terra", "Lunghezza"], rows: [
+        ["Ramo 1", "Destra", q(0.68), `fino a ${q(0.22)}`],
+        ["Ramo 2", "Sinistra", q(0.82), `fino a ${q(0.22)}`],
+      ] },
+      note: "Fusto esile e slanciato, 1–3 rami in tutto, chioma nel quarto superiore. Elevato spazio vuoto inferiore; eventuale Jin apicale.",
     }),
     fukinagashi: () => {
-      const x = (k, y) => k * Math.pow(y, 1.6);
+      const dx = y => `${f(H * 0.45 * Math.pow(y, 1.6))} – ${f(H * 0.85 * Math.pow(y, 1.6))} a destra`;
       return {
-        curve: [
-          item("Trascinamento x(y)", `x(y) = k_w·(y/H)^1,6 con k_w ∈ [${q(0.45)} ; ${q(0.85)}]`),
-          item("Spostamento a metà altezza", `${f(H * x(0.45, 0.5))} – ${f(H * x(0.85, 0.5))} (dx)`),
-          item("Spostamento all'apice", `${f(H * 0.45)} – ${f(H * 0.85)} (dx)`),
-          item("Torsione", "leggera torsione sull'asse z"),
-        ],
-        rami: [
-          item("Ramo 1 (tutti verso dx)", `quota ${q(0.26)} · L = ${f(L(0.5, 0.5, 0.26))}`),
-          item("Ramo in alto", `quota ${q(0.6)} · L = ${f(L(0.5, 0.5, 0.6))} (angolo più acuto verso l'alto)`),
-        ],
-        note: "Coerenza direzionale assoluta (vento); legno secco sul lato opposto.",
+        curve: { cols: ["Punto", "Quota da terra", "Spostamento laterale"], rows: [0, 0.25, 0.5, 0.75, 1].map(y => [y === 0 ? "Base" : y === 1 ? "Apice" : `${y * 100}% altezza`, q(y), y === 0 ? "centro" : dx(y)]) },
+        rami: { cols: ["Ramo", "Lato", "Quota da terra", "Lunghezza"], rows: [
+          ["Ramo 1", "Destra (vento)", q(0.26), f(L(0.5, 0.5, 0.26))],
+          ["Ramo alto", "Destra (vento)", q(0.6), f(L(0.5, 0.5, 0.6))],
+        ] },
+        note: "Tutti i rami verso lo stesso lato, angolo più acuto verso l'alto; leggera torsione del tronco. Coerenza direzionale assoluta; legno secco sul lato opposto.",
       };
     },
     kabudachi: () => {
       const Hj = [1.0, 0.725, 0.45], x0 = [0, -0.35, 0.35];
       return {
-        curve: Hj.map((k, j) => item(`Tronco ${j + 1}${j ? "" : " (principale)"} (N = 3, predefinito)`, `H_j = ${q(k)} · x₀ = ${xs(x0[j])}`)),
-        rami: Hj.map((k, j) => item(`Tronco ${j + 1}`, `rami periferici L = ${f(0.35 * k * H)} · rami interni L = ${f(0.15 * k * H)}`)),
-        note: "Valorizzazione della corteccia liscia; bassa incidenza Jin.",
+        curve: { cols: ["Tronco", "Altezza", "Posizione"], rows: Hj.map((k, j) => [j ? `Tronco ${j + 1}` : "Tronco principale", q(k), side(x0[j])]) },
+        rami: { cols: ["Tronco", "Rami periferici", "Rami interni"], rows: Hj.map((k, j) => [j ? `Tronco ${j + 1}` : "Tronco principale", f(0.35 * k * H), f(0.15 * k * H)]) },
+        note: "Ceppo unico con tre tronchi (predefinito). Valorizzazione della corteccia liscia; bassa incidenza Jin.",
       };
     },
     hokidachi: () => ({
-      curve: [
-        item("Tronco dritto fino alla biforcazione", `y_bif = ${q(0.35)} – ${q(0.45)}`),
-        item("Larghezza massima chioma", `W ≈ ${q(0.85)} – ${q(1.10)}`),
-      ],
-      rami: [
-        ...[0.40, 0.58, 0.75, 0.90].map((y, i) => item(`Nodo di biforcazione ${i + 1}`, `quota ${q(y)}`)),
-        item("Angoli di apertura", "±25° – 55° da y_bif (simmetrici o quasi), apice a y = H"),
-      ],
-      note: "Struttura pulita, senza Jin/Shari invadenti.",
+      curve: { cols: ["Parametro", "Valore"], rows: [
+        ["Tronco dritto fino a", `${q(0.35)} – ${q(0.45)}`],
+        ["Larghezza massima chioma", `${q(0.85)} – ${q(1.10)}`],
+        ["Apice", q(1)],
+      ] },
+      rami: { cols: ["Biforcazione", "Quota da terra", "Angolo di apertura"], rows: [0.40, 0.58, 0.75, 0.90].map((y, i) => [`Nodo ${i + 1}`, q(y), "±25° – 55°"]) },
+      note: "Ramificazione radiale a ventaglio o cupola. Struttura pulita, senza Jin/Shari invadenti.",
     }),
     sokan: () => ({
-      curve: [
-        item("Padre", `H₁ = ${q(1.0)} · inclinazione 10° – 20° verso dx`),
-        item("Figlio", `H₂ = ${q(0.55)} – ${q(0.75)} · inclinazione 25° – 40° verso sx`),
-      ],
-      rami: [
-        item("Padre: ramo 1", `quota ${q(0.30)} · rami alternati`),
-        item("Figlio: ramo 1", `quota ${f(0.28 * 0.55 * H)} – ${f(0.28 * 0.75 * H)} (0,28·H₂) · rami sfasati rispetto al padre`),
-      ],
-      note: "Evitare rami in collisione nella zona di biforcazione basale.",
+      curve: { cols: ["Tronco", "Altezza", "Inclinazione", "Verso"], rows: [
+        ["Padre", q(1), "10° – 20°", "Destra"],
+        ["Figlio", `${q(0.55)} – ${q(0.75)}`, "25° – 40°", "Sinistra"],
+      ] },
+      rami: { cols: ["Tronco", "Quota 1° ramo", "Note"], rows: [
+        ["Padre", q(0.30), "rami alternati"],
+        ["Figlio", `${f(0.28 * 0.55 * H)} – ${f(0.28 * 0.75 * H)}`, "sfasati rispetto al padre"],
+      ] },
+      note: "Due tronchi dalla stessa base. Evitare rami in collisione nella zona di biforcazione basale.",
     }),
     sekijoju: () => {
-      const r = yr => yr + 0.15 * (1 - yr);
-      const Lr = yr => 0.38 * (1 - yr) * (1 - 0.5 * r(yr)) * H;
+      const r = yr => yr + 0.15 * (1 - yr), Lr = yr => 0.38 * (1 - yr) * (1 - 0.5 * r(yr)) * H;
       return {
-        curve: [
-          item("Radici avvolgenti la roccia", `da y = 0 a y_rad = ${q(0.35)} – ${q(0.60)} (aderenti al profilo della pietra)`),
-          item("Tronco libero sopra y_rad", "curva leggera"),
-        ],
-        rami: [
-          item("Ramo 1", `quota ${q(r(0.35))} – ${q(r(0.60))} (y_rad + 0,15·(H − y_rad)) · L = ${f(Lr(0.60))} – ${f(Lr(0.35))}`),
-          item("Rami successivi", "alternati, solo sopra y_rad; L = 0,38·(H − y_rad)·(1 − 0,5·y/H)"),
-        ],
+        curve: { cols: ["Parametro", "Valore"], rows: [
+          ["Radici avvolgenti la roccia", `da terra fino a ${q(0.35)} – ${q(0.60)}`],
+          ["Tronco libero", "sopra le radici, curva leggera"],
+        ] },
+        rami: { cols: ["Ramo", "Quota da terra", "Lunghezza"], rows: [
+          ["Ramo 1", `${q(r(0.35))} – ${q(r(0.60))}`, `${f(Lr(0.60))} – ${f(Lr(0.35))}`],
+          ["Rami successivi", "alternati, sopra le radici", "decrescente"],
+        ] },
         note: "Focus su radicazione e aderenza alla pietra.",
       };
     },
-    han_kengai: () => {
-      const pt = t => `t = ${String(t).replace(".", ",")}: y = ${f(-0.35 * H * t)} – ${f(-0.65 * H * t)} · x = ${xs(0.20 + 0.65 * t)}`;
-      return {
-        curve: [
-          item("Discesa (fino a −0,35·H … −0,65·H)", `${pt(0)} · ${pt(0.5)} · ${pt(1)}`),
-          item("Curva sopra il bordo", "morbida, sopra il bordo vaso"),
-        ],
-        rami: [
-          item("Rami lungo la discesa", `L ≈ ${q(0.30)} – ${q(0.42)}`),
-          item("Ramo di compensazione (sx)", `quota ${q(0.25)} sul lato opposto alla discesa`),
-        ],
-        note: "Mantiene la massa vegetativa entro o poco sotto il bordo vaso.",
-      };
-    },
+    han_kengai: () => ({
+      curve: { cols: ["Punto", "Quota da terra", "Spostamento laterale"], rows: [
+        ["Bordo vaso", f(0), side(0.20)],
+        ["Metà discesa", `${f(-0.175 * H)} – ${f(-0.325 * H)}`, side(0.525)],
+        ["Fine discesa", `${f(-0.35 * H)} – ${f(-0.65 * H)}`, side(0.85)],
+      ] },
+      rami: { cols: ["Ramo", "Lato", "Quota da terra", "Lunghezza"], rows: [
+        ["Rami lungo la discesa", "Lato discesa", "lungo la discesa", `${q(0.30)} – ${q(0.42)}`],
+        ["Ramo di compensazione", "Lato opposto", q(0.25), "—"],
+      ] },
+      note: "Semicascata. Mantiene la massa vegetativa entro o poco sotto il bordo vaso.",
+    }),
     yose_ue: () => {
       const Hj = [1.0, 0.88, 0.88, 0.76, 0.76, 0.64, 0.64];
       return {
-        curve: Hj.map((k, j) => item(`Albero ${j + 1}${j ? "" : " (centrale)"} (N = 7, predefinito)`, `H_j = ${q(k)} · posizione (x, z) a cluster non regolare`)),
-        rami: [
-          item("Rami (per ogni albero)", `quota ${f(0.35 * H)} (centrale) – ${f(0.35 * 0.64 * H)} (periferici) · 0,35·H_j`),
-          item("Rami esterni", "più sviluppati, per formare un'unica chioma d'insieme"),
-        ],
-        note: "Armonia del gruppo e profondità prospettica (z maggiore al centro); evitare griglie regolari.",
+        curve: { cols: ["Albero", "Altezza", "Posizione"], rows: Hj.map((k, j) => [j ? `Albero ${j + 1}` : "Albero centrale", q(k), "cluster irregolare"]) },
+        rami: { cols: ["Albero", "Quota 1° ramo", "Note"], rows: Hj.map((k, j) => [j ? `Albero ${j + 1}` : "Albero centrale", f(0.35 * k * H), "rami esterni più sviluppati"]) },
+        note: "Sette alberi (predefinito) in un'unica chioma d'insieme. Armonia del gruppo e profondità prospettica (z maggiore al centro); evitare griglie regolari.",
       };
     },
   };
   return T[id] ? T[id]() : null;
+}
+
+function stileTableHtml(t) {
+  if (!t || !t.rows.length) return "";
+  return `<div class="stile-table-wrap"><table class="stile-table">
+    <thead><tr>${t.cols.map(c => `<th>${esc(c)}</th>`).join("")}</tr></thead>
+    <tbody>${t.rows.map(r => `<tr>${r.map((c, i) => `<${i ? "td" : "th scope=\"row\""}>${esc(c)}</${i ? "td" : "th"}>`).join("")}</tr>`).join("")}</tbody>
+  </table></div>`;
 }
 
 function computeStyleBranchHeightText(stylePreset, refHeight) {
@@ -1928,23 +1918,11 @@ function computeStyleBranchHeightText(stylePreset, refHeight) {
 }
 
 function computeStyleTrunkChopSummary(p, stylePreset) {
+  // Solo Sì / No: Sì se c'è un Trunk Chop registrato in Interventi o previsto nel Calendario Operazioni
   const userItems = Array.isArray(p.interventi_utente) ? p.interventi_utente : [];
-  const userTc = userItems.filter(it => /trunk chop|capitozz/i.test(`${it.tipo || ""} ${it.titolo || ""} ${it.dettaglio || ""}`));
-  const matTc = p.operazioni_matrice?.categorie?.trunk_chop || null;
-
-  if (userTc.length) {
-    const last = userTc[0];
-    const dStr = (last.date && last.date[0]) || last.data_raw || "diario";
-    let res = `Registrato in Interventi (${dStr})`;
-    if (matTc?.stato) res += ` · Calendario Operazioni: ${matTc.stato}`;
-    return res;
-  }
-  if (matTc?.stato) {
-    const per = matTc.periodo_testo && matTc.periodo_testo !== "Non indicato" ? ` · ${matTc.periodo_testo}` : "";
-    return `${matTc.stato} (Calendario Operazioni${per})`;
-  }
-  if (stylePreset) return stylePreset.trunkChopDefault;
-  return "Verifica nella tab Interventi → Calendario Operazioni.";
+  if (userItems.some(it => /trunk chop|capitozz/i.test(`${it.tipo || ""} ${it.titolo || ""} ${it.dettaglio || ""}`))) return "Sì";
+  const st = String(p.operazioni_matrice?.categorie?.trunk_chop?.stato || "").trim();
+  return /^(s[ìi]\b|necessari|richiest|consigliat|previst|da eseguire|pianificat)/i.test(st) ? "Sì" : "No";
 }
 
 function renderStileSectionCard(s, p) {
@@ -1992,14 +1970,15 @@ function renderStileSectionCard(s, p) {
   const misAltTotCm = parseMeasureCm(misDataForStile?.altezzaTotale);
   const misAltTroCm = parseMeasureCm(misDataForStile?.altezzaTronco);
   const refObjCm = (refHeight && typeof refHeight === "object") ? refHeight.cm : (typeof refHeight === "number" ? refHeight : null);
-  const hCm = (misAltTotCm && misAltTotCm > 0)
-    ? misAltTotCm
-    : ((misAltTroCm && misAltTroCm > 0) ? misAltTroCm : ((refObjCm && refObjCm > 0) ? refObjCm : 18));
-  const refSourceLabel = (misAltTotCm && misAltTotCm > 0)
-    ? `${String(misAltTotCm).replace(".", ",")} cm (Altezza Totale da Misurazioni)`
-    : ((misAltTroCm && misAltTroCm > 0)
-      ? `${String(misAltTroCm).replace(".", ",")} cm (Altezza Tronco da Misurazioni)`
-      : `${String(hCm).replace(".", ",")} cm (Target Classe)`);
+  // Il calcolo usa l'altezza TARGET (prodotto finito); solo in sua assenza si ripiega sulle misurazioni attuali
+  const hCm = (refObjCm && refObjCm > 0)
+    ? refObjCm
+    : ((misAltTotCm && misAltTotCm > 0) ? misAltTotCm : ((misAltTroCm && misAltTroCm > 0) ? misAltTroCm : 18));
+  const refSourceLabel = (refObjCm && refObjCm > 0)
+    ? `${String(refObjCm).replace(".", ",")} cm (Target ${/target/i.test(refHeight?.label || "") ? "Altezza Finale" : "Classe"})`
+    : ((misAltTotCm && misAltTotCm > 0)
+      ? `${String(misAltTotCm).replace(".", ",")} cm (Altezza Totale attuale, target non definito)`
+      : `${String(hCm).replace(".", ",")} cm (predefinito, target non definito)`);
 
   const fmtCm = (v) => `${(Math.round(v * 10) / 10).toFixed(1).replace(".", ",")} cm`;
   const rangeCm = (pMin, pMax) => `${fmtCm(hCm * pMin)} – ${fmtCm(hCm * pMax)}`;
@@ -2048,14 +2027,24 @@ function renderStileSectionCard(s, p) {
   ];
 
   const formule = stileFormule(selectedId, hCm);
+  const nomeStile = preset ? preset.stile : (rawStile || "");
   const viewItems = [
     { key: "Altezza di Riferimento", value: refSourceLabel, children: [] },
-    ...(formule ? [{ key: "Lato dominante (s)", value: "Destra (predefinito; sinistra = specchio delle quote x)", children: [] }] : []),
-    { key: "Curve del Tronco (da terra)", value: "", children: formule ? formule.curve : curveChildren },
-    { key: "Impalcatura Rami (da terra)", value: "", children: formule ? formule.rami : branchChildren },
-    ...(formule && formule.note ? [{ key: "Vincoli e note (Main_v1.4)", value: formule.note, children: [] }] : []),
-    { key: "Trunk Chop", value: trunkChopText, children: [] },
+    ...(formule ? [{ key: "Lato dominante", value: "Destra (la sinistra è lo specchio)", children: [] }] : []),
+    ...(formule ? [] : [
+      { key: "Curve del Tronco (da terra)", value: "", children: curveChildren },
+      { key: "Impalcatura Rami (da terra)", value: "", children: branchChildren },
+    ]),
   ];
+  const stileViewHtml = formule
+    ? `${tree(viewItems, false)}
+       <h4 class="stile-sub">Curve del Tronco</h4>${stileTableHtml(formule.curve)}
+       <h4 class="stile-sub">Impalcatura Rami</h4>${stileTableHtml(formule.rami)}
+       ${tree([
+         ...(formule.note ? [{ key: `Dettagli Stile ${nomeStile}`, value: formule.note, children: [] }] : []),
+         { key: "Trunk Chop", value: trunkChopText, children: [] },
+       ], false)}`
+    : tree([...viewItems, { key: "Trunk Chop", value: trunkChopText, children: [] }], false);
 
   const descPreviewHtml = effectiveDesc
     ? `<p class="stile-desc-preview"><em>${esc(effectiveDesc)}</em></p>`
@@ -2090,7 +2079,7 @@ function renderStileSectionCard(s, p) {
     <div id="stile-view-mode">
       ${descPreviewHtml}
       ${styleImgHtml}
-      ${tree(viewItems, false)}
+      ${stileViewHtml}
     </div>
     <form id="stile-edit-form" class="rel-edit-form" hidden>
       <div class="rel-mode-bar">

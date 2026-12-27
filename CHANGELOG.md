@@ -1,5 +1,12 @@
 # Novità
 
+## 2.30.0
+- **Card Stile calcolata sul Target:** le quote usano l'altezza *Target Altezza Finale* (o, in mancanza, il target della Classe), non le misurazioni attuali: mostrano il prodotto finito. Solo se non esiste alcun target si ripiega sull'altezza attuale, e la riga "Altezza di Riferimento" lo dichiara.
+- **Tabelle leggibili:** "Curve del Tronco" e "Impalcatura Rami" ora sono tabelle (punto/nodo, quota da terra, spostamento a destra/sinistra, lato, lunghezza) invece di formule.
+- "Vincoli e note (Main_v1.4)" diventa **Dettagli Stile <nome stile>**.
+- **Trunk Chop:** solo Sì o No (Sì se registrato in Interventi o previsto nel Calendario Operazioni).
+
+
 ## 2.29.0
 - **Card Stile con le formule di Main_v1.4:** per 14 stili (Chokkan, Moyogi, Kengai, Ishizuki, Shakan, Ikadabuki, Bunjingi, Fukinagashi, Kabudachi, Hokidachi, Sokan, Sekijoju, Han-Kengai, Yose-ue) curve del tronco e rami principali sono ora calcolati in cm dall'altezza di riferimento H (nodi, quote, lunghezze, angoli, scostamenti), con i vincoli e le note dello stile.
 - Default delle formule: lato dominante **destra**; fusti N/M = valori predefiniti indicati (Ishizuki 3, Ikadabuki 5, Kabudachi 3, Yose-ue 7). Gli stili non coperti (Nejikan, Sharimiki, Sabamiki, Bankin) mantengono i valori precedenti.
