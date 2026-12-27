@@ -105,6 +105,29 @@ async function handleDeleteIntervento({ pid, uid, tipo, onDeleted }) {
   });
 })();
 
+// ---- Filtro protocollo ChemTL (nutrizione): le lavorazioni manuali hanno sempre la priorità ----
+function protoOn() {
+  try { return localStorage.getItem("kazari_proto_on") !== "0"; } catch (e) { return true; }
+}
+function setProtoOn(v) {
+  try { localStorage.setItem("kazari_proto_on", v ? "1" : "0"); } catch (e) { /* ignora */ }
+}
+function protoToggleHtml(id) {
+  return `<label class="proto-toggle" title="Mostra o nascondi gli interventi di nutrizione del file ChemTL">
+    <input type="checkbox" id="${id}"${protoOn() ? " checked" : ""}> <span>Nutrizione da protocollo ChemTL</span></label>`;
+}
+const PRIORITA_NOTA = "Le lavorazioni manuali (potature, filatura, rinvasi…) hanno la priorità: il protocollo ChemTL è nutrizione e si adatta a quelle, non il contrario.";
+
+// La data decide lo stato proposto: passata o odierna = eseguito, futura = da eseguire
+function bindStatoAuto(dateId, statoId) {
+  const d = $(dateId), st = $(statoId);
+  if (!d || !st) return;
+  const oggi = toIsoDay(CURRENT_YEAR, CURRENT_MONTH, now.getDate());
+  const sync = () => { st.value = d.value && d.value > oggi ? "pianificato" : "eseguito"; };
+  d.addEventListener("change", sync);
+  sync();
+}
+
 // ---- Stato degli interventi: da eseguire / scaduto / eseguito ----
 function intStato(it) {
   const d = (it.date && it.date[0]) || it.data_raw || "";
@@ -990,15 +1013,13 @@ function plantUserInterventionsSection(p) {
     if (intStato(it) !== "eseguito") planned.push(it);
     else done.push(it);
   });
-  // Concimazioni e trattamenti del protocollo (ChemTL): in sola lettura, tra i pianificati
-  ((p.protocollo && p.protocollo.prossimi) || []).forEach(x => {
-    planned.push({
-      tipo: x.titolo, titolo: x.titolo, protocollo: true, stato: "pianificato",
-      dettaglio: (x.dettaglio || "") + (x.salta ? " (da saltare: crescita indisturbata)" : ""),
-      date: [x.data], data_raw: x.data,
-    });
-  });
   planned.sort((a, b) => ((a.date && a.date[0]) || a.data_raw || "").localeCompare((b.date && b.date[0]) || b.data_raw || ""));
+  // Protocollo ChemTL (nutrizione): sola lettura, sempre dopo le lavorazioni manuali
+  const protoItems = ((p.protocollo && p.protocollo.prossimi) || []).map(x => ({
+    tipo: x.titolo, titolo: x.titolo, protocollo: true, stato: "pianificato",
+    dettaglio: (x.dettaglio || "") + (x.salta ? " (da saltare: crescita indisturbata)" : ""),
+    date: [x.data], data_raw: x.data,
+  }));
   intPlantCtx = { pid: p.id, plant: p.titolo };
 
   const optionsHtml = INTERVENTO_GROUPS.map(g =>
@@ -1006,13 +1027,15 @@ function plantUserInterventionsSection(p) {
   ).join("");
 
   const showAll = intShowAllPlanned.pid === p.id && intShowAllPlanned.all;
-  const plannedShown = showAll ? planned : planned.slice(0, 10);
-  const moreBtn = planned.length > 10
-    ? `<div class="int-pager"><button type="button" class="ghost" id="int-show-all">${showAll ? "Mostra solo i prossimi 10" : `Mostra tutti i pianificati (${planned.length})`}</button></div>`
+  const protoShown = showAll ? protoItems : protoItems.slice(0, 10);
+  const moreBtn = protoItems.length > 10
+    ? `<div class="int-pager"><button type="button" class="ghost" id="int-show-all">${showAll ? "Mostra solo i prossimi 10" : `Mostra tutta la nutrizione (${protoItems.length})`}</button></div>`
     : "";
-  const listHtml = (items.length || planned.length)
-    ? `${planned.length ? `<div class="int-subhead">Pianificati (${planned.length})</div>${renderGroupedInterventiList(plannedShown, true)}${moreBtn}` : ""}
-       ${done.length ? `<div class="int-subhead">Eseguiti (${done.length})</div>${renderGroupedInterventiList(done, false)}` : ""}`
+  const protoOnNow = protoOn();
+  const listHtml = (items.length || protoItems.length)
+    ? `${planned.length ? `<div class="int-subhead">Lavorazioni pianificate (${planned.length})</div>${renderGroupedInterventiList(planned, true)}` : ""}
+       ${done.length ? `<div class="int-subhead">Eseguiti (${done.length})</div>${renderGroupedInterventiList(done, false)}` : ""}
+       ${protoOnNow && protoItems.length ? `<div class="int-subhead">Nutrizione · protocollo ChemTL (${protoItems.length})</div>${renderGroupedInterventiList(protoShown, true)}${moreBtn}` : ""}`
     : `<div class="g-empty">Nessun intervento registrato per questo esemplare. Usa il modulo qui sopra per aggiungerne uno.</div>`;
 
   const matriceEmbeddedHtml = renderMatriceOperationsEmbedded(p);
@@ -1023,6 +1046,7 @@ function plantUserInterventionsSection(p) {
         <h3 style="border:0;padding:0;margin:0;display:flex;align-items:center;gap:10px">${ICONS.calendar}<span>Interventi</span></h3>
         <span class="act-count">${items.length} ${items.length === 1 ? "intervento" : "interventi"}</span>
       </div>
+      <div class="int-priority"><span>${esc(PRIORITA_NOTA)}</span>${protoToggleHtml("proto-toggle")}</div>
       <form id="int-add-form" class="int-form">
         <div class="int-row" style="grid-template-columns:1fr 2fr 1fr">
           <label class="fld">Data
@@ -1032,7 +1056,7 @@ function plantUserInterventionsSection(p) {
             <select id="int-tipo" required>${optionsHtml}</select>
           </label>
           <label class="fld">Stato
-            <select id="int-stato"><option value="pianificato">Da eseguire</option><option value="eseguito">Eseguito</option></select>
+            <select id="int-stato"><option value="eseguito">Eseguito</option><option value="pianificato">Da eseguire</option></select>
           </label>
         </div>
         <label class="fld">Note / Descrizione
@@ -4412,6 +4436,8 @@ async function renderDetail(id) {
       });
     };
   });
+  bindStatoAuto("#int-date", "#int-stato");
+  $("#proto-toggle")?.addEventListener("change", async e => { setProtoOn(e.target.checked); await refreshDetail(); });
   $("#int-show-all")?.addEventListener("click", async () => {
     intShowAllPlanned = { pid: current.id, all: !(intShowAllPlanned.pid === current.id && intShowAllPlanned.all) };
     await refreshDetail();
@@ -4768,7 +4794,19 @@ async function renderGlobalInterventi() {
   const oggiIso = todayIso;
   const pendingAll = allEntries.filter(x => intStato(x) !== "eseguito").sort((x, y) => (x.refDate || "").localeCompare(y.refDate || ""));
   const doneAll = allEntries.filter(x => intStato(x) === "eseguito");
-  const ordered = [...pendingAll, ...doneAll];
+  let protoRows = [];
+  if (protoOn()) {
+    try {
+      const pr = await api("/api/protocollo/interventi");
+      const ids = new Set(filteredPlants.map(p => p.id));
+      protoRows = (pr.eventi || []).filter(e => ids.has(e.pianta_id)).map(e => ({
+        protocollo: true, pianta_id: e.pianta_id, pianta_titolo: e.pianta_titolo, data_raw: e.data, date: [e.data],
+        tipo: e.titolo, titolo: e.titolo, stato: "pianificato", refDate: e.data,
+        dettaglio: (e.dettaglio || "") + (e.salta ? " (da saltare: crescita indisturbata)" : ""),
+      }));
+    } catch (err) { protoRows = []; }
+  }
+  const ordered = [...pendingAll, ...doneAll, ...protoRows];
   const PAGE_SIZE = 10;
   const pages = Math.max(1, Math.ceil(ordered.length / PAGE_SIZE));
   if (globalIntPage >= pages) globalIntPage = pages - 1;
@@ -4779,8 +4817,8 @@ async function renderGlobalInterventi() {
     const dtLabel = it.data_raw || it.refDate || "Data n/d";
     const descText = it.dettaglio || it.descrizione || "";
     const isoDt = (it.date && it.date[0]) || it.data_raw || "";
-    const stato = intStato(it);
-    const statoLbl = stato === "scaduto" ? "Scaduto" : stato === "pianificato" ? "Da eseguire" : "Eseguito";
+    const stato = it.protocollo ? "protocollo" : intStato(it);
+    const statoLbl = it.protocollo ? "Nutrizione" : stato === "scaduto" ? "Scaduto" : stato === "pianificato" ? "Da eseguire" : "Eseguito";
     const tipoTxt = (it.tipo || it.titolo || "").trim();
     const showTipo = tipoTxt && tipoTxt !== String(dtLabel).trim();
     const actionsHtml = it.uid
@@ -4890,7 +4928,7 @@ async function renderGlobalInterventi() {
               <select id="gint-tipo" required>${optionsHtml}</select>
             </label>
             <label class="fld">Stato
-              <select id="gint-stato"><option value="pianificato">Da eseguire</option><option value="eseguito">Eseguito</option></select>
+              <select id="gint-stato"><option value="eseguito">Eseguito</option><option value="pianificato">Da eseguire</option></select>
             </label>
           </div>
           <label class="fld">Note / Descrizione
@@ -4923,11 +4961,14 @@ async function renderGlobalInterventi() {
           <h3 style="border:0;padding:0;margin:0">Storico Interventi</h3>
           <span class="act-count">${pendingAll.length} da eseguire · ${doneAll.length} eseguiti</span>
         </div>
+        <div class="int-priority"><span>${esc(PRIORITA_NOTA)}</span>${protoToggleHtml("gproto-toggle")}</div>
         <div class="int-list-wrap">${historyHtml}</div>
       </section>
     </div>`;
 
   bindGlobalInterventiTabs();
+  $("#gproto-toggle")?.addEventListener("change", e => { setProtoOn(e.target.checked); globalIntPage = 0; renderGlobalInterventi(); });
+  bindStatoAuto("#gint-date", "#gint-stato");
 
   view.querySelectorAll("[data-op-mode]").forEach(btn => btn.addEventListener("click", () => {
     globalOpMode = btn.dataset.opMode;

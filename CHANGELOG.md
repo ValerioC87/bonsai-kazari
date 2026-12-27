@@ -1,5 +1,11 @@
 # Novità
 
+## 2.28.0
+- **Stato in base alla data (ripristinato):** nei moduli di inserimento una data passata o odierna propone **Eseguito**, una data futura **Da eseguire**; il campo Stato si aggiorna cambiando la data e resta modificabile. Un intervento pianificato resta tale finché non lo segni con ✔ (o lo poni con ⏭ Posponi).
+- **Filtro Nutrizione da protocollo ChemTL:** interruttore per mostrare o nascondere gli interventi del file ChemTL, sia nella scheda pianta (Interventi) sia in Strumenti → Interventi. La scelta viene ricordata dal browser.
+- **Priorità alle lavorazioni manuali:** nota esplicita nei due riquadri; nella scheda le lavorazioni (pianificate ed eseguite) stanno prima e la nutrizione compare in una sezione separata in sola lettura; in Strumenti → Interventi le righe di nutrizione (stato "Nutrizione") sono sempre dopo quelle manuali. Nuova API `/api/protocollo/interventi`.
+
+
 ## 2.27.0
 - **Nuovo intervento = "Da eseguire" di default:** nei moduli (scheda pianta e Operazioni di gruppo) c'è il campo **Stato** (Da eseguire / Eseguito). Prima gli interventi con data di oggi o passata nascevano già eseguiti, senza conferma; ora li confermi con ✔ (oppure scegli "Eseguito" se lo registri a cose fatte).
 - **Home:** rimosso il contatore degli interventi pianificati.

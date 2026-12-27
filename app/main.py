@@ -61,7 +61,7 @@ MAX_FOTO = 30_000_000
 MAX_FOTO_PER_RICHIESTA = 40
 
 PIANTE_DIR.mkdir(parents=True, exist_ok=True)
-app = FastAPI(title="Bonsai Kazari", version="2.27.0")
+app = FastAPI(title="Bonsai Kazari", version="2.28.0")
 SCRITTURE = asyncio.Lock()
 
 
@@ -1451,6 +1451,24 @@ def elenco():
         }
         piante.append(item)
     return {"totale": len(piante), "piante": piante}
+
+
+@app.get("/api/protocollo/interventi")
+def protocollo_interventi():
+    """Interventi futuri del protocollo ChemTL, uno per pianta (nutrizione: priorità inferiore alle lavorazioni manuali)."""
+    records = [_load(pid, path) for pid, path in _files().items()]
+    md, nome = _find_aux_md("chemtl", "prontuario", "fertirrigazione", latest=True)
+    out = []
+    if md and is_protocollo_per_gruppo(md):
+        oggi = datetime.now().date().isoformat()
+        for e in assegna_protocollo(parse_protocollo_gruppi(md), records):
+            if e["data"] < oggi:
+                continue
+            for p in e["piante"]:
+                out.append({"pianta_id": p["id"], "pianta_titolo": p["titolo"], "data": e["data"],
+                            "titolo": e["titolo"], "dettaglio": e.get("dettaglio", ""), "salta": bool(p.get("salta"))})
+    out.sort(key=lambda x: (x["data"], x["pianta_titolo"]))
+    return {"file": nome, "eventi": out}
 
 
 @app.get("/api/calendario")

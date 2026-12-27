@@ -2373,3 +2373,9 @@ dialog#int-pos-dlg { width: min(440px, 96vw); }
   .int-trow > tr:first-child { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 8px 0; }
   .int-trow .c-act { grid-column: 1 / -1; text-align: left; }
 }
+
+/* v2.28.0 Filtro protocollo ChemTL e priorità alle lavorazioni manuali */
+.int-priority { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 18px; margin: 0 0 12px; padding: 9px 12px; border: 1px dashed rgba(212, 180, 117, 0.3); border-radius: 10px; font-size: 0.86rem; color: var(--ink-soft, #b8ad98); }
+.proto-toggle { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; white-space: nowrap; color: var(--text, #e8e0d0); }
+.stato-pill.is-protocollo { color: #8fb4d8; border-color: rgba(143, 180, 216, 0.35); }
+.int-trow.is-protocollo { opacity: .85; }
