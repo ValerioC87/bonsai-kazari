@@ -1,5 +1,10 @@
 # Novità
 
+## 2.29.0
+- **Card Stile con le formule di Main_v1.4:** per 14 stili (Chokkan, Moyogi, Kengai, Ishizuki, Shakan, Ikadabuki, Bunjingi, Fukinagashi, Kabudachi, Hokidachi, Sokan, Sekijoju, Han-Kengai, Yose-ue) curve del tronco e rami principali sono ora calcolati in cm dall'altezza di riferimento H (nodi, quote, lunghezze, angoli, scostamenti), con i vincoli e le note dello stile.
+- Default delle formule: lato dominante **destra**; fusti N/M = valori predefiniti indicati (Ishizuki 3, Ikadabuki 5, Kabudachi 3, Yose-ue 7). Gli stili non coperti (Nejikan, Sharimiki, Sabamiki, Bankin) mantengono i valori precedenti.
+
+
 ## 2.28.0
 - **Stato in base alla data (ripristinato):** nei moduli di inserimento una data passata o odierna propone **Eseguito**, una data futura **Da eseguire**; il campo Stato si aggiorna cambiando la data e resta modificabile. Un intervento pianificato resta tale finché non lo segni con ✔ (o lo poni con ⏭ Posponi).
 - **Filtro Nutrizione da protocollo ChemTL:** interruttore per mostrare o nascondere gli interventi del file ChemTL, sia nella scheda pianta (Interventi) sia in Strumenti → Interventi. La scelta viene ricordata dal browser.
