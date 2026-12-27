@@ -1897,6 +1897,194 @@ function stileFormule(id, H) {
   return T[id] ? T[id]() : null;
 }
 
+// ---- Disegno vettoriale dello stile, generato dalle stesse formule (coordinate normalizzate: H = 1) ----
+function stileDisegnoGeom(id) {
+  const rad = d => d * Math.PI / 180;
+  const crs = (pts, n = 14) => {                    // Catmull-Rom → polilinea
+    if (pts.length < 3) return pts.slice();
+    const out = [];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+      for (let k = 0; k < n; k++) {
+        const t = k / n, t2 = t * t, t3 = t2 * t;
+        out.push([0, 1].map(c => 0.5 * ((2 * p1[c]) + (-p0[c] + p2[c]) * t + (2 * p0[c] - 5 * p1[c] + 4 * p2[c] - p3[c]) * t2 + (-p0[c] + 3 * p1[c] - 3 * p2[c] + p3[c]) * t3)));
+      }
+    }
+    out.push(pts[pts.length - 1]);
+    return out;
+  };
+  const fn = (fx, y0, y1, n = 40) => Array.from({ length: n + 1 }, (_, i) => { const y = y0 + (y1 - y0) * i / n; return [fx(y), y]; });
+  const serie = (y1, d0, r, n) => { const o = [y1]; for (let i = 1; i < n; i++) o.push(o[i - 1] + d0 * Math.pow(r, i - 1)); return o; };
+  const L = (a, b, y) => a * (1 - b * y);
+  const T = (pts, w0, w1, extra = {}) => ({ pts, w0, w1, ...extra });
+  const B = (tr, y, side, len, ang = 12, extra = {}) => ({ tr, y, side, len, ang, ...extra });
+  const G = {
+    chokkan: () => {
+      const ys = serie(0.30, 0.20, 0.8, 4);
+      return { trunks: [T(fn(y => 0.03 * Math.sin(Math.PI * y), 0, 1), 0.07, 0.012)],
+        branches: [...ys.map((y, i) => B(0, y, i % 2 ? -1 : 1, L(0.45, 0.6, y), 8)), B(0, 0.38, 1, 0.22, 25, { back: true })] };
+    },
+    moyogi: () => {
+      const ys = [0, 0.22, 0.48, 0.74, 1], xk = [0, 0.10, -0.14, 0.09, -0.03];
+      return { trunks: [T(crs(ys.map((y, i) => [xk[i], y])), 0.07, 0.012)],
+        branches: [[0.24, 1], [0.48, -1], [0.74, 1]].map(([y, sd]) => B(0, y, sd, L(0.42, 0.55, y), 14)) };
+    },
+    kengai: () => {
+      const path = crs([[0, 0], [0.07, 0.17], [0.22, 0.33], [0.32, 0.30], [0.43, 0.0], [0.575, -0.425], [0.72, -0.8], [0.85, -1.2]]);
+      return { trunks: [T(path, 0.07, 0.012)],
+        branches: [B(0, 0.25, 1, 0.34, 20), B(0, 0, -1, 0.22, 10, { u: 0.55 }), B(0, 0, 1, 0.2, 5, { u: 0.7 }), B(0, 0, -1, 0.17, 0, { u: 0.85 })] };
+    },
+    ishisuki: () => {
+      const hm = [1.0, 0.775, 0.55], x0 = [-0.04, -0.30, 0.26], sg = [1, -1, 1];
+      return { rock: { w: 0.62, h: 0.2 },
+        trunks: hm.map((h, m) => T(fn(y => x0[m] + 0.08 * sg[m] * h * Math.sin(Math.PI * y / h), 0, h), 0.05, 0.01)),
+        branches: hm.map((h, m) => B(m, 0.32 * h, x0[m] < 0 ? -1 : 1, 0.28 * h, 12)) };
+    },
+    shakan: () => {
+      const t = Math.tan(rad(35)), ys = serie(0.28, 0.18, 0.82, 4);
+      return { trunks: [T(fn(y => y * t + 0.02 * Math.sin(5 * y), 0, 1), 0.07, 0.012)],
+        branches: ys.map((y, i) => B(0, y, i % 2 === 0 ? -1 : 1, i === 0 ? 0.45 : L(0.4, 0.6, y), 10)) };
+    },
+    ikadabuki: () => {
+      const xj = [-0.5, -0.25, 0, 0.25, 0.5], Hj = xj.map(x => 1 - 0.3 * Math.abs(x) / 0.5);
+      return { trunks: [T([[-0.5, 0.05], [0.5, 0.05]], 0.05, 0.05, { horizontal: true }),
+          ...xj.map((x, j) => T(fn(y => x + 0.012 * Math.sin(3 * y + j), 0.05, Hj[j]), 0.035, 0.008))],
+        branches: xj.map((x, j) => B(j + 1, 0.35 * Hj[j], x < 0 ? -1 : x > 0 ? 1 : 1, 0.14 * Hj[j] + 0.04, 12)) };
+    },
+    bunjingi: () => ({ trunks: [T(fn(y => 0.22 * Math.sin(Math.PI * y), 0, 1), 0.035, 0.008)],
+      branches: [B(0, 0.68, 1, 0.22, 14), B(0, 0.82, -1, 0.2, 14)] }),
+    fukinagashi: () => ({ trunks: [T(fn(y => 0.65 * Math.pow(y, 1.6), 0, 1), 0.07, 0.012)],
+      branches: [B(0, 0.26, 1, L(0.5, 0.5, 0.26), 14), B(0, 0.6, 1, L(0.5, 0.5, 0.6), 24)] }),
+    kabudachi: () => {
+      const Hj = [1.0, 0.725, 0.45], x0 = [0, -0.35, 0.35];
+      return { trunks: Hj.map((h, j) => T(fn(y => x0[j] * Math.min(1, Math.pow(y / 0.3, 1.5)), 0, h), j ? 0.05 : 0.07, 0.01)),
+        branches: Hj.flatMap((h, j) => [B(j, 0.35 * h, x0[j] <= 0 ? -1 : 1, 0.35 * h * 0.8, 12), B(j, 0.5 * h, x0[j] <= 0 ? 1 : -1, 0.15 * h * 1.2, 12)]) };
+    },
+    hokidachi: () => {
+      const nodes = [[0.40, 55], [0.58, 42], [0.75, 33], [0.90, 25]];
+      return { trunks: [T(fn(y => 0, 0, 0.40), 0.07, 0.04),
+          ...nodes.flatMap(([y, a]) => [-1, 1].map(sd => T([[0, y - 0.1], [sd * 0.12 * Math.sin(rad(a)), y], [sd * 0.3 * Math.sin(rad(a)), y + 0.3 * Math.cos(rad(a))]], 0.03, 0.01)))],
+        branches: [], crown: true };
+    },
+    sokan: () => ({ trunks: [T(fn(y => y * Math.tan(rad(15)), 0, 1), 0.07, 0.012), T(fn(y => -y * Math.tan(rad(32)), 0, 0.65), 0.05, 0.01)],
+      branches: [B(0, 0.30, -1, 0.38, 10), B(0, 0.5, 1, 0.3, 10), B(0, 0.7, -1, 0.22, 10), B(1, 0.28 * 0.65, -1, 0.2, 12)] }),
+    sekijoju: () => {
+      const yr = 0.45, y1 = yr + 0.15 * (1 - yr);
+      return { rock: { w: 0.56, h: yr }, trunks: [T(fn(y => 0.02 * Math.sin(4 * y), yr, 1), 0.05, 0.012)],
+        branches: [B(0, y1, 1, 0.38 * (1 - yr) * (1 - 0.5 * y1) * 2, 12), B(0, y1 + 0.17, -1, 0.2, 12), B(0, y1 + 0.32, 1, 0.14, 12)] };
+    },
+    han_kengai: () => {
+      const path = crs([[0, 0], [0.06, 0.13], [0.2, 0.2], [0.38, -0.05], [0.525, -0.25], [0.7, -0.42], [0.85, -0.5]]);
+      return { trunks: [T(path, 0.07, 0.012)],
+        branches: [B(0, 0.25, -1, 0.2, 14), B(0, 0, 1, 0.34, 8, { u: 0.55 }), B(0, 0, -1, 0.3, 0, { u: 0.75 })] };
+    },
+    yose_ue: () => {
+      const xs = [0, -0.2, 0.22, -0.42, 0.42, -0.1, 0.12], Hj = [1.0, 0.88, 0.88, 0.76, 0.76, 0.64, 0.64], far = [0, 0, 0, 0, 0, 1, 1];
+      return { trunks: xs.map((x, j) => T(fn(y => x + 0.015 * Math.sin(4 * y + j), 0, Hj[j]), 0.04 * Hj[j] + 0.012, 0.006, { far: far[j] })),
+        branches: xs.map((x, j) => B(j, 0.35 * Hj[j], x <= 0 ? -1 : 1, 0.2 * Hj[j], 12, { far: far[j] })) };
+    },
+  };
+  return G[id] ? G[id]() : null;
+}
+
+function renderStileSvg(id, hCm) {
+  const g = stileDisegnoGeom(id);
+  if (!g) return "";
+  const at = (tr, y, u) => {                           // punto del tronco a quota y (o a frazione u del percorso)
+    const pts = tr.pts;
+    if (u != null) {
+      const lens = [0]; for (let i = 1; i < pts.length; i++) lens.push(lens[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+      const target = u * lens[lens.length - 1];
+      let i = 1; while (i < lens.length - 1 && lens[i] < target) i++;
+      const t = (target - lens[i - 1]) / ((lens[i] - lens[i - 1]) || 1);
+      return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * t, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * t];
+    }
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], b = pts[i];
+      if ((a[1] - y) * (b[1] - y) <= 0 && a[1] !== b[1]) { const t = (y - a[1]) / (b[1] - a[1]); return [a[0] + (b[0] - a[0]) * t, y]; }
+    }
+    return pts[pts.length - 1];
+  };
+  const rad = d => d * Math.PI / 180;
+  // elementi: rami con punto finale e chioma
+  const brs = g.branches.map((b, i) => {
+    const tr = g.trunks[b.tr];
+    const [bx, by] = at(tr, b.y, b.u);
+    const ex = bx + b.side * b.len * Math.cos(rad(b.ang)), ey = by + b.len * Math.sin(rad(b.ang)) * (b.u != null ? 0.4 : 1);
+    return { ...b, bx, by, ex, ey, n: i + 1 };
+  });
+  // limiti
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+  const ext = (x, y, r = 0) => { x0 = Math.min(x0, x - r); x1 = Math.max(x1, x + r); y0 = Math.min(y0, y - r * 0.6); y1 = Math.max(y1, y + r * 0.6); };
+  g.trunks.forEach(t => t.pts.forEach(([x, y]) => ext(x, y, 0.06)));
+  brs.forEach(b => ext(b.ex, b.ey, Math.max(0.08, b.len * 0.45)));
+  g.trunks.forEach(t => { const e = t.pts[t.pts.length - 1]; ext(e[0], e[1], 0.14); });
+  if (g.rock) ext(0, 0, g.rock.w / 2);
+  ext(0, 0, 0.3);
+  y0 = Math.min(y0, -0.16);
+  const W = 420, Hmax = 360, padX = 70, padY = 26;
+  const bw = x1 - x0, bh = y1 - y0;
+  const k = Math.min((W - padX * 2) / bw, (Hmax - padY * 2) / bh);
+  const Wv = W, Hv = bh * k + padY * 2;
+  const X = x => padX + (x - x0) * k + ((W - padX * 2) - bw * k) / 2;
+  const Y = y => padY + (y1 - y) * k;
+  const f1 = v => (Math.round(v * 10) / 10).toFixed(1).replace(".", ",");
+
+  const trunkPath = t => {
+    const n = t.pts.length, L = [], R = [];
+    t.pts.forEach((pt, i) => {
+      const a = t.pts[Math.max(0, i - 1)], b = t.pts[Math.min(n - 1, i + 1)];
+      let dx = b[0] - a[0], dy = b[1] - a[1]; const m = Math.hypot(dx, dy) || 1; dx /= m; dy /= m;
+      const w = (t.w0 + (t.w1 - t.w0) * (i / (n - 1))) / 2;
+      L.push([pt[0] - dy * w, pt[1] + dx * w]); R.push([pt[0] + dy * w, pt[1] - dx * w]);
+    });
+    const poly = [...L, ...R.reverse()];
+    return "M" + poly.map(([x, y]) => `${X(x).toFixed(1)},${Y(y).toFixed(1)}`).join("L") + "Z";
+  };
+  const pad = (cx, cy, rx, ry, op) => `<ellipse cx="${X(cx).toFixed(1)}" cy="${Y(cy).toFixed(1)}" rx="${(rx * k).toFixed(1)}" ry="${(ry * k).toFixed(1)}" fill="#5f8f55" fill-opacity="${op}" stroke="#86b97a" stroke-opacity=".55" stroke-width="1"/>`;
+
+  const parts = [];
+  // pavimento + vaso
+  const potW = 0.5, potH = 0.12;
+  if (g.rock) {
+    const rw = g.rock.w / 2, rh = g.rock.h;
+    parts.push(`<path d="M${X(-rw)},${Y(0)} C${X(-rw)},${Y(rh * 0.7)} ${X(-rw * 0.5)},${Y(rh)} ${X(-rw * 0.1)},${Y(rh * 0.95)} C${X(rw * 0.4)},${Y(rh * 1.0)} ${X(rw)},${Y(rh * 0.6)} ${X(rw)},${Y(0)}Z" fill="#4b4640" stroke="#8a8174" stroke-width="1.2"/>`);
+  }
+  parts.push(`<path d="M${X(-potW / 2)},${Y(0)} L${X(potW / 2)},${Y(0)} L${X(potW / 2 - 0.03)},${Y(-potH)} L${X(-potW / 2 + 0.03)},${Y(-potH)}Z" fill="#26211c" stroke="#d4b475" stroke-opacity=".6" stroke-width="1.2"/>`);
+  parts.push(`<line x1="${X(x0 - 0.05)}" y1="${Y(0)}" x2="${X(x1 + 0.05)}" y2="${Y(0)}" stroke="#d4b475" stroke-opacity=".25" stroke-dasharray="3 4"/>`);
+  // retro: alberi lontani
+  g.trunks.filter(t => t.far).forEach(t => parts.push(`<path d="${trunkPath(t)}" fill="#6b5237" opacity=".55"/>`));
+  brs.filter(b => b.far).forEach(b => parts.push(pad(b.ex, b.ey, 0.1, 0.05, 0.35)));
+  // rami e chiome
+  brs.filter(b => !b.far).forEach(b => {
+    const cx = (b.bx + b.ex) / 2, cy = (b.by + b.ey) / 2 + 0.02;
+    parts.push(`<path d="M${X(b.bx)},${Y(b.by)} Q${X(cx)},${Y(cy)} ${X(b.ex)},${Y(b.ey)}" fill="none" stroke="#8a6a45" stroke-width="${b.back ? 1.2 : 2.2}"${b.back ? ' stroke-dasharray="3 3"' : ""} stroke-linecap="round"/>`);
+    const rx = Math.max(0.075, b.len * 0.5);
+    parts.push(pad((b.bx + b.ex) / 2 + (b.ex - b.bx) * 0.25, (b.by + b.ey) / 2 + 0.01, rx, rx * 0.42, b.back ? 0.25 : 0.5));
+  });
+  g.trunks.filter(t => !t.far).forEach(t => parts.push(`<path d="${trunkPath(t)}" fill="#8a6a45" stroke="#b08d5e" stroke-width=".8"/>`));
+  // chiome apicali
+  g.trunks.filter(t => !t.far && !t.horizontal).forEach(t => { const e = t.pts[t.pts.length - 1]; parts.push(pad(e[0], e[1] + 0.02, 0.11, 0.06, 0.55)); });
+  if (g.crown) parts.push(pad(0, 0.8, 0.46, 0.17, 0.18));
+  // quote sui rami
+  brs.filter(b => !b.far && !b.back).forEach(b => {
+    parts.push(`<circle cx="${X(b.bx)}" cy="${Y(b.by)}" r="8" fill="#1d1a16" stroke="#d4b475" stroke-width="1"/><text x="${X(b.bx)}" y="${Y(b.by) + 3.5}" text-anchor="middle" font-size="10" fill="#d4b475">${b.n}</text>`);
+  });
+  // quota H (o, per le cascate, la caduta sotto il bordo vaso)
+  const topY = Math.max(...g.trunks.flatMap(t => t.pts.map(q => q[1])));
+  if (topY >= 0.9) {
+    const hx = X(x1) + 22;
+    parts.push(`<line x1="${hx}" y1="${Y(0)}" x2="${hx}" y2="${Y(1)}" stroke="#d4b475" stroke-opacity=".7"/><line x1="${hx - 4}" y1="${Y(0)}" x2="${hx + 4}" y2="${Y(0)}" stroke="#d4b475"/><line x1="${hx - 4}" y1="${Y(1)}" x2="${hx + 4}" y2="${Y(1)}" stroke="#d4b475"/>`);
+    parts.push(`<text x="${hx + 6}" y="${(Y(0) + Y(1)) / 2}" font-size="11" fill="#d4b475" transform="rotate(90 ${hx + 6} ${(Y(0) + Y(1)) / 2})" text-anchor="middle">H = ${f1(hCm)} cm</text>`);
+  } else {
+    const low = Math.min(...g.trunks.flatMap(t => t.pts.map(q => q[1])));
+    const hx = X(x0) - 4;
+    parts.push(`<line x1="${hx}" y1="${Y(0)}" x2="${hx}" y2="${Y(low)}" stroke="#d4b475" stroke-opacity=".7"/><line x1="${hx - 4}" y1="${Y(0)}" x2="${hx + 4}" y2="${Y(0)}" stroke="#d4b475"/><line x1="${hx - 4}" y1="${Y(low)}" x2="${hx + 4}" y2="${Y(low)}" stroke="#d4b475"/>`);
+    parts.push(`<text x="${hx - 6}" y="${(Y(0) + Y(low)) / 2}" font-size="11" fill="#d4b475" transform="rotate(-90 ${hx - 6} ${(Y(0) + Y(low)) / 2})" text-anchor="middle">caduta ${f1(-low * hCm)} cm</text>`);
+  }
+  return `<svg class="stile-svg" viewBox="0 0 ${Wv} ${Hv.toFixed(0)}" role="img" aria-label="Disegno dello stile con le quote calcolate">${parts.join("")}</svg>`;
+}
+
 function stileTableHtml(t) {
   if (!t || !t.rows.length) return "";
   return `<div class="stile-table-wrap"><table class="stile-table">
@@ -2038,6 +2226,7 @@ function renderStileSectionCard(s, p) {
   ];
   const stileViewHtml = formule
     ? `${tree(viewItems, false)}
+       <figure class="stile-draw">${renderStileSvg(selectedId, hCm)}<figcaption>Sagoma indicativa del prodotto finito (Target H = ${String(hCm).replace(".", ",")} cm), lato dominante destra. I numeri sui rami corrispondono alla tabella.</figcaption></figure>
        <h4 class="stile-sub">Curve del Tronco</h4>${stileTableHtml(formule.curve)}
        <h4 class="stile-sub">Impalcatura Rami</h4>${stileTableHtml(formule.rami)}
        ${tree([

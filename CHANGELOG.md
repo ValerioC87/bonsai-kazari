@@ -1,5 +1,10 @@
 # Novità
 
+## 2.31.0
+- **Disegno vettoriale dello stile** nella card Stile, generato dagli stessi dati delle formule (altezza Target H): tronco, rami (numerati come nella tabella Impalcatura Rami), chiome, vaso, roccia dove serve (Ishizuki, Sekijoju) e quota H. Per Kengai e Han-Kengai la quota indica la caduta sotto il bordo vaso.
+- Coperti i 14 stili con formule; il disegno è una sagoma indicativa del prodotto finito, lato dominante destra.
+
+
 ## 2.30.0
 - **Card Stile calcolata sul Target:** le quote usano l'altezza *Target Altezza Finale* (o, in mancanza, il target della Classe), non le misurazioni attuali: mostrano il prodotto finito. Solo se non esiste alcun target si ripiega sull'altezza attuale, e la riga "Altezza di Riferimento" lo dichiara.
 - **Tabelle leggibili:** "Curve del Tronco" e "Impalcatura Rami" ora sono tabelle (punto/nodo, quota da terra, spostamento a destra/sinistra, lato, lunghezza) invece di formule.

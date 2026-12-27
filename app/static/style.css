@@ -2387,3 +2387,8 @@ dialog#int-pos-dlg { width: min(440px, 96vw); }
 .stile-table th, .stile-table td { text-align: left; padding: 7px 10px; border-bottom: 1px solid rgba(255,255,255,0.07); }
 .stile-table thead th { font-size: 0.72rem; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-soft, #b8ad98); border-bottom-color: rgba(212,180,117,0.25); }
 .stile-table tbody th { font-weight: 500; color: var(--accent, #d4b475); white-space: nowrap; }
+
+/* v2.31.0 Disegno vettoriale dello stile */
+.stile-draw { margin: 14px 0 4px; padding: 10px; border: 1px solid rgba(212,180,117,0.18); border-radius: 12px; background: radial-gradient(ellipse at 50% 30%, rgba(212,180,117,0.06), transparent 70%), #14110e; }
+.stile-svg { display: block; width: 100%; max-width: 440px; height: auto; margin: 0 auto; }
+.stile-draw figcaption { margin-top: 6px; font-size: 0.78rem; color: var(--ink-soft, #b8ad98); text-align: center; }
